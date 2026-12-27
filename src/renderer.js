@@ -1,5 +1,5 @@
 // ============================================================================
-// NEUROMORPHIA: SYNAPSE WARS — Detailed Animated Neurons, Items, Portals & Map
+// NEUROMORPHIA: SYNAPSE WARS — Sleek Bioluminescent Neuron & 17-Weapon Renderer
 // ============================================================================
 
 class GameRenderer {
@@ -12,11 +12,11 @@ class GameRenderer {
     this.viewH = 720;
 
     this.bgNodes = Array.from({ length: 36 }, () => ({
-      x: randRange(0, WORLD_WIDTH),
-      y: randRange(40, WORLD_HEIGHT - 120),
-      depth: randRange(0.22, 0.55),
-      r: randRange(2.5, 6.2),
-      phase: randRange(0, Math.PI * 2),
+      x: Math.random() * WORLD_WIDTH,
+      y: 40 + Math.random() * (WORLD_HEIGHT - 160),
+      depth: 0.22 + Math.random() * 0.33,
+      r: 2.5 + Math.random() * 3.7,
+      phase: Math.random() * Math.PI * 2,
     }));
     this.bgEdges = [];
     for (let i = 0; i < this.bgNodes.length; i++) {
@@ -24,24 +24,24 @@ class GameRenderer {
         const a = this.bgNodes[i];
         const b = this.bgNodes[j];
         if (Math.hypot(a.x - b.x, a.y - b.y) < 340) {
-          this.bgEdges.push({ a, b, pulseT: Math.random(), speed: randRange(0.18, 0.55) });
+          this.bgEdges.push({ a, b, pulseT: Math.random(), speed: 0.18 + Math.random() * 0.37 });
         }
       }
     }
 
     this.windMotes = Array.from({ length: 64 }, () => ({
-      x: randRange(0, WORLD_WIDTH),
-      y: randRange(40, WORLD_HEIGHT - 60),
-      r: randRange(1.2, 3.2),
-      alpha: randRange(0.2, 0.65),
-      phase: randRange(0, Math.PI * 2),
+      x: Math.random() * WORLD_WIDTH,
+      y: 40 + Math.random() * (WORLD_HEIGHT - 100),
+      r: 1.2 + Math.random() * 2.0,
+      alpha: 0.2 + Math.random() * 0.45,
+      phase: Math.random() * Math.PI * 2,
     }));
 
     this.bubbles = Array.from({ length: 32 }, () => ({
-      x: randRange(20, WORLD_WIDTH - 20),
-      y: randRange(0, 140),
-      r: randRange(1.5, 4.8),
-      spd: randRange(14, 38),
+      x: 20 + Math.random() * (WORLD_WIDTH - 40),
+      y: Math.random() * 140,
+      r: 1.5 + Math.random() * 3.3,
+      spd: 14 + Math.random() * 24,
     }));
   }
 
@@ -71,13 +71,11 @@ class GameRenderer {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, this.viewW, this.viewH);
 
-    // 2. Parallax Distant Cortical Silhouettes + Ambient Neural Web
     if (s.ambientWeb) {
       this._drawDistantCorticalSilhouettes(ctx, game, theme);
       this._drawAmbientWeb(ctx, game, theme, dt);
     }
 
-    // 3. World Camera Transform
     const cam = game.camera;
     const shakeX = s.shakeAndSlowmo ? cam.shakeX : 0;
     const shakeY = s.shakeAndSlowmo ? cam.shakeY : 0;
@@ -87,61 +85,53 @@ class GameRenderer {
     ctx.scale(cam.zoom, cam.zoom);
     ctx.translate(-cam.x, -cam.y);
 
-    // 4. Wind Neurotransmitter Motes
     this._drawWindMotes(ctx, game, theme, dt);
-
-    // 5. Destructible Histological Cortical Terrain Canvas
     ctx.drawImage(game.terrain.canvas, 0, 0);
-
-    // 6. Live Glowing Embers on Freshly Blasted Craters
     this._drawCraterEmbers(ctx, game.particles);
 
-    // 7. Embedded Synapse Nodes + Linked Synaptic Portals (A ⇄ B)
     if (s.synapseFeatures || game.isTraining) {
       this._drawSynapseNodes(ctx, game, s.glow);
       this._drawPortals(ctx, game, s.glow);
     }
 
-    // 8. Gravestones, Spider Bio-Mines & Parachuting Supply Pods
     this._drawGravestones(ctx, game, s.glow);
     this._drawMines(ctx, game, s.glow);
     this._drawCrates(ctx, game, s.glow);
 
-    // 9. Axon Grapple Rope
+    // Running Sheep Bio-Critters!
+    this._drawSheeps(ctx, game, s.glow);
+
     const active = game.getActiveNeuron();
     if (active && active.alive && active.rope.active) {
       this._drawRope(ctx, active, s.glow);
     }
 
-    // 10. All Detailed Animated Neurons (with Worms Idle Animations, Crests & Tails!)
+    // Homing Missile Beacon Marker!
+    if (game.homingTarget && game.selectedWeaponId === 'homing') {
+      this._drawHomingBeacon(ctx, game.homingTarget.x, game.homingTarget.y);
+    }
+
+    // Sleek Modern Bioluminescent Neurons
     for (const n of game.neurons) {
       if (!n.alive) continue;
       this._drawNeuron(ctx, n, n === active, game, s.glow);
     }
 
-    // 11. Aiming Reticle, Degree Badge, Last-Shot Ghost & Portal-Aware Trajectory
+    // Aiming Reticle, Degree Readout, Girder Preview & Portal-Aware Trajectory
     if (active && active.alive && !active.dying && (game.phase === 'aiming' || game.phase === 'charging')) {
-      const team = game.teams[active.teamIndex];
-      if (!team.isBot || game.phase === 'charging') {
-        this._drawAimingOverlay(ctx, active, game, !team.isBot);
+      const canShow = game.isLocalHumanTurn();
+      if (canShow || game.phase === 'charging') {
+        this._drawAimingOverlay(ctx, active, game, canShow);
       }
     }
 
-    // 12. Detailed Animated Projectiles
     this._drawProjectiles(ctx, game, s.glow);
-
-    // 13. Thermal Vapor, Sparks, Tissue Debris, Shockwave Rings & Electric Arcs
     this._drawParticles(ctx, game.particles, s.glow);
-
-    // 14. Multi-Layered Cerebrospinal Fluid (Water) Foreground
     this._drawWater(ctx, game, theme, s.waterDetail, dt);
-
-    // 15. Floating Damage Numbers & Combo Callouts
     this._drawFloatingTexts(ctx, game.particles);
 
     ctx.restore();
 
-    // 16. Overdrive Rim Vignette
     if (game.overdriveArmed) {
       const pulse = 0.14 + Math.sin(this.time * 7) * 0.05;
       const ovGrad = ctx.createRadialGradient(
@@ -158,9 +148,7 @@ class GameRenderer {
       ctx.fillRect(0, 0, this.viewW, this.viewH);
     }
 
-    // 17. Tactical Minimap
     this._drawMinimap(ctx, game, theme);
-
     ctx.restore();
   }
 
@@ -279,12 +267,31 @@ class GameRenderer {
     ctx.restore();
   }
 
+  _drawHomingBeacon(ctx, x, y) {
+    ctx.save();
+    const r = 18 + Math.sin(this.time * 8) * 3;
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.arc(x, y, r, this.time * 2, this.time * 2 + Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(x, y, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = '800 10px ui-monospace, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('ЦЕЛЬ', x, y - r - 6);
+    ctx.restore();
+  }
+
   _drawPortals(ctx, game, glow) {
     if (!game.portals || game.portals.length < 2) return;
     const [pA, pB] = game.portals;
     ctx.save();
 
-    // Subtle quantum filament linking Portal A <-> Portal B
     ctx.strokeStyle = 'rgba(140, 240, 240, 0.14)';
     ctx.lineWidth = 1.6;
     ctx.setLineDash([6, 10]);
@@ -309,7 +316,6 @@ class GameRenderer {
         ctx.fill();
       }
 
-      // Dark quantum core
       const coreG = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, r);
       coreG.addColorStop(0, '#041018');
       coreG.addColorStop(0.68, `${p.color}44`);
@@ -319,7 +325,6 @@ class GameRenderer {
       ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
       ctx.fill();
 
-      // Counter-rotating swirling vortex arcs
       ctx.strokeStyle = p.color;
       ctx.lineWidth = 2.6;
       ctx.beginPath();
@@ -332,7 +337,6 @@ class GameRenderer {
       ctx.arc(p.x, p.y, r * 0.64, -p.phase * 1.5, -p.phase * 1.5 + Math.PI * 1.15);
       ctx.stroke();
 
-      // Crisp Portal label (A / B)
       ctx.font = '800 11px ui-monospace, monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -393,19 +397,77 @@ class GameRenderer {
     ctx.restore();
   }
 
+  _drawSheeps(ctx, game, glow) {
+    if (!game.sheeps || game.sheeps.length === 0) return;
+    ctx.save();
+    for (const sh of game.sheeps) {
+      if (!sh.alive) continue;
+      ctx.save();
+      ctx.translate(sh.x, sh.y);
+      ctx.scale(sh.dir, 1);
+
+      if (glow) {
+        ctx.fillStyle = 'rgba(240, 171, 252, 0.3)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Cute glowing cloud-like Bio-Sheep body
+      ctx.fillStyle = '#fdf4ff';
+      ctx.strokeStyle = '#e879f9';
+      ctx.lineWidth = 1.8;
+      const bounce = Math.abs(Math.sin(sh.phase)) * 2.5;
+      ctx.beginPath();
+      ctx.arc(-4, -bounce, 7.5, 0, Math.PI * 2);
+      ctx.arc(3, -1 - bounce, 7.5, 0, Math.PI * 2);
+      ctx.arc(0, -5 - bounce, 6.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Tiny sleek face & ears
+      ctx.fillStyle = '#1e1b4b';
+      ctx.beginPath();
+      ctx.ellipse(9, -2 - bounce, 5.2, 4.5, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(10.5, -3.2 - bounce, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Little running pads
+      ctx.strokeStyle = '#f0abfc';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      const leg = Math.sin(sh.phase) * 4;
+      ctx.beginPath();
+      ctx.moveTo(-4, 6);
+      ctx.lineTo(-4 + leg, 11);
+      ctx.moveTo(4, 6);
+      ctx.lineTo(4 - leg, 11);
+      ctx.stroke();
+
+      ctx.restore();
+
+      ctx.font = '800 10.5px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = sh.fuse < 1.5 ? '#ff786e' : '#f0abfc';
+      ctx.fillText(Math.ceil(sh.fuse).toString(), sh.x, sh.y - 18);
+    }
+    ctx.restore();
+  }
+
   _drawGravestones(ctx, game, glow) {
     ctx.save();
     for (const g of game.gravestones) {
       ctx.save();
       ctx.translate(g.x, g.y);
 
-      // Ground contact shadow
       ctx.fillStyle = 'rgba(0,0,0,0.34)';
       ctx.beginPath();
       ctx.ellipse(0, 9, 10, 3, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Sculpted glowing neural crystal obelisk
       const grad = ctx.createLinearGradient(0, -19, 0, 9);
       grad.addColorStop(0, '#1e3a4c');
       grad.addColorStop(1, '#0b1822');
@@ -422,7 +484,6 @@ class GameRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Pulsing neural rune
       ctx.strokeStyle = g.color;
       ctx.lineWidth = 1.3;
       ctx.beginPath();
@@ -432,7 +493,6 @@ class GameRenderer {
       ctx.lineTo(4, -8);
       ctx.stroke();
 
-      // Orbiting spirit wisp above gravestone
       const wx = Math.sin(this.time * 2.2 + g.x) * 6;
       const wy = -26 + Math.cos(this.time * 3.1 + g.y) * 2.5;
       if (glow) {
@@ -445,7 +505,6 @@ class GameRenderer {
       ctx.beginPath();
       ctx.arc(wx, wy, 2.0, 0, Math.PI * 2);
       ctx.fill();
-
       ctx.restore();
     }
     ctx.restore();
@@ -455,10 +514,42 @@ class GameRenderer {
     ctx.save();
     for (const m of game.mines) {
       if (!m.alive) continue;
+
+      if (m.isDynamite) {
+        // High-energy glowing Dynamite bio-cell bundle!
+        const blink = Math.sin(m.pulse) > 0;
+        if (glow) {
+          ctx.fillStyle = blink ? 'rgba(239, 68, 68, 0.34)' : 'rgba(254, 240, 138, 0.16)';
+          ctx.beginPath();
+          ctx.arc(m.x, m.y, 24, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#dc2626';
+        ctx.strokeStyle = '#fecaca';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(m.x - 8, m.y - 8, 6, 16, 2);
+        ctx.roundRect(m.x - 2, m.y - 9, 6, 17, 2);
+        ctx.roundRect(m.x + 4, m.y - 8, 6, 16, 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Sparking top fuse
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(m.x + Math.sin(this.time * 24) * 2, m.y - 12, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = '800 12px ui-monospace, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = m.fuse < 1.8 ? '#ff786e' : '#fef08a';
+        ctx.fillText(Math.ceil(m.fuse).toString(), m.x, m.y - 20);
+        continue;
+      }
+
       const blink = Math.sin(m.pulse) > 0;
       const lightColor = m.triggered ? (blink ? '#ff4444' : '#fde047') : m.armed ? '#fb7165' : '#94a3b8';
 
-      // Expanding proximity radar ring when armed
       if (m.armed) {
         const radarT = (this.time * (m.triggered ? 2.4 : 0.7) + m.x * 0.01) % 1;
         ctx.strokeStyle = m.triggered ? '#ff5555' : '#fb7165';
@@ -477,7 +568,6 @@ class GameRenderer {
         ctx.fill();
       }
 
-      // 3 articulated spider-mine legs
       ctx.strokeStyle = '#64748b';
       ctx.lineWidth = 1.8;
       ctx.lineCap = 'round';
@@ -490,7 +580,6 @@ class GameRenderer {
       ctx.lineTo(m.x, m.y + 9);
       ctx.stroke();
 
-      // Armored dome chassis
       ctx.fillStyle = '#1e293b';
       ctx.strokeStyle = '#94a3b8';
       ctx.lineWidth = 1.5;
@@ -499,7 +588,6 @@ class GameRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Blinking core sensor LED
       ctx.fillStyle = lightColor;
       ctx.beginPath();
       ctx.arc(m.x, m.y - 1.5, 3.4, 0, Math.PI * 2);
@@ -529,7 +617,6 @@ class GameRenderer {
       ctx.rotate(sway);
 
       if (c.parachuting) {
-        // Bioluminescent jellyfish parachute canopy
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
         ctx.lineWidth = 1.1;
         ctx.beginPath();
@@ -556,14 +643,12 @@ class GameRenderer {
         ctx.lineWidth = 1.6;
         ctx.stroke();
       } else {
-        // Subtle vertical beacon shaft once landed
         const beamG = ctx.createLinearGradient(0, -48, 0, 10);
         beamG.addColorStop(0, 'rgba(0,0,0,0)');
         beamG.addColorStop(1, `${col}33`);
         ctx.fillStyle = beamG;
         ctx.fillRect(-10, -48, 20, 58);
 
-        // Ground shadow
         ctx.fillStyle = 'rgba(0,0,0,0.35)';
         ctx.beginPath();
         ctx.ellipse(0, 12, 12, 3.2, 0, 0, Math.PI * 2);
@@ -579,7 +664,6 @@ class GameRenderer {
         ctx.globalAlpha = 1;
       }
 
-      // Armored ribbed bio-supply pod
       const podG = ctx.createLinearGradient(-12, -12, 12, 12);
       podG.addColorStop(0, '#1e3444');
       podG.addColorStop(1, '#09151e');
@@ -591,14 +675,12 @@ class GameRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Corner metallic clasps
       ctx.fillStyle = col;
       ctx.fillRect(-11, -11, 4, 2);
       ctx.fillRect(7, -11, 4, 2);
       ctx.fillRect(-11, 9, 4, 2);
       ctx.fillRect(7, 9, 4, 2);
 
-      // Glowing emblem
       ctx.fillStyle = col;
       ctx.font = '800 13px system-ui, sans-serif';
       ctx.textAlign = 'center';
@@ -639,7 +721,6 @@ class GameRenderer {
       ctx.arc(lerp(neuron.x, ax, t), lerp(neuron.y, ay, t), 2.1, 0, Math.PI * 2);
       ctx.fill();
     }
-
     ctx.fillStyle = '#ecfeff';
     ctx.beginPath();
     ctx.arc(ax, ay, 5, 0, Math.PI * 2);
@@ -647,62 +728,82 @@ class GameRenderer {
     ctx.restore();
   }
 
+  // ============================================================================
+  // REDESIGNED SLEEK MODERN BIOLUMINESCENT NEURON (No weird spidery stick legs!)
+  // ============================================================================
   _drawNeuron(ctx, n, isActive, game, glow) {
-    // 0. Ground contact shadow when standing on cortex
+    // 0. Soft contact shadow when grounded
     if (n.grounded && !n.dying) {
       ctx.save();
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.30)';
       ctx.beginPath();
-      ctx.ellipse(n.x, n.y + n.radius - 1, 13, 3.6, 0, 0, Math.PI * 2);
+      ctx.ellipse(n.x, n.y + n.radius - 0.5, 13, 3.4, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // 1. Trailing Myelinated Axon Tail in world space
-    if (!n.dying && n.tail && n.tail.length > 0) {
+    // 1. Fluid Tapered Energy-Axon Ribbon Tail behind soma
+    if (!n.dying && n.tail && n.tail.length > 1) {
       ctx.save();
-      ctx.strokeStyle = n.team.color;
-      ctx.lineWidth = 2.6;
       ctx.lineCap = 'round';
-      ctx.globalAlpha = 0.8;
-      ctx.beginPath();
-      ctx.moveTo(n.x - n.facing * 7, n.y + 3);
-      for (const seg of n.tail) ctx.lineTo(seg.x, seg.y);
-      ctx.stroke();
-
+      ctx.lineJoin = 'round';
+      // Soft outer glow stroke
+      if (glow) {
+        ctx.strokeStyle = `${n.team.color}44`;
+        ctx.lineWidth = 7.5;
+        ctx.beginPath();
+        ctx.moveTo(n.x - n.facing * 7, n.y + 4);
+        for (const seg of n.tail) ctx.lineTo(seg.x, seg.y);
+        ctx.stroke();
+      }
+      // Crisp tapered core ribbon
+      let px = n.x - n.facing * 7;
+      let py = n.y + 4;
       for (let i = 0; i < n.tail.length; i++) {
         const seg = n.tail[i];
-        const r = Math.max(1.6, 3.2 - i * 0.35);
-        ctx.fillStyle = i % 2 === 0 ? n.team.glow : n.team.core;
+        const t = 1 - i / n.tail.length;
+        ctx.strokeStyle = i < 2 ? n.team.glow : n.team.color;
+        ctx.globalAlpha = 0.85 * t;
+        ctx.lineWidth = Math.max(1.2, 4.2 * t);
         ctx.beginPath();
-        ctx.arc(seg.x, seg.y, r, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(px, py);
+        ctx.lineTo(seg.x, seg.y);
+        ctx.stroke();
+        px = seg.x;
+        py = seg.y;
       }
+      ctx.globalAlpha = 1;
+      // Delicate terminal glow bead
+      const tip = n.tail[n.tail.length - 1];
+      ctx.fillStyle = n.team.core;
+      ctx.beginPath();
+      ctx.arc(tip.x, tip.y, 2.0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
     ctx.save();
     ctx.translate(n.x, n.y);
 
-    const breathe = 1 + Math.sin(n.breathPhase) * 0.04;
+    const breathe = 1 + Math.sin(n.breathPhase) * 0.036;
     const swell = n.dying ? 1 + (1.05 - n.deathTimer) * 0.45 : 1;
     const teamColor = n.hurtFlash > 0.1 ? '#ffffff' : n.team.color;
 
-    // Idle leaning / bobbing tilt (nibbling leans forward, dozing gently bobs!)
     let idleTilt = 0;
-    let idleBobY = 0;
+    let idleBobY = Math.sin(n.breathPhase * 0.8) * 1.1;
     if (n.idleAction === 'nibbling') {
-      idleTilt = n.facing * (0.36 + Math.sin(n.idlePhase * 12) * 0.12);
-      idleBobY = 2.5 + Math.abs(Math.sin(n.idlePhase * 12)) * 2.0;
+      idleTilt = n.facing * (0.34 + Math.sin(n.idlePhase * 12) * 0.1);
+      idleBobY = 2.6 + Math.abs(Math.sin(n.idlePhase * 12)) * 1.6;
     } else if (n.idleAction === 'thinking') {
-      idleTilt = -n.facing * 0.14;
+      idleTilt = -n.facing * 0.13;
     } else if (n.idleAction === 'dozing') {
-      idleBobY = Math.sin(n.idlePhase * 1.8) * 1.6;
+      idleBobY = Math.sin(n.idlePhase * 1.8) * 1.8;
     }
 
+    // Soft layered bioluminescent aura
     if (glow) {
-      const auraR = isActive ? 35 : 23;
-      const ag = ctx.createRadialGradient(0, 0, 4, 0, 0, auraR);
+      const auraR = isActive ? 36 : 24;
+      const ag = ctx.createRadialGradient(0, 0, 5, 0, 0, auraR);
       ag.addColorStop(0, isActive && game.overdriveArmed ? 'rgba(254, 240, 138, 0.7)' : `${n.team.color}55`);
       ag.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = ag;
@@ -716,109 +817,92 @@ class GameRenderer {
     ctx.rotate(n.tumbleAngle + idleTilt);
     ctx.scale(breathe * swell * n.squashX, breathe * swell * n.squashY);
 
-    // 2. Branching Fractal Dendrites
-    for (const d of n.dendrites) {
-      const footAnim = d.isFoot && n.isWalking ? Math.sin(n.walkPhase + d.phase) * 0.55 : 0;
-      const panicShake = n.dangerPanic ? Math.sin(this.time * 28 + d.phase) * 0.25 : 0;
-      const wag = Math.sin(this.time * d.speed + d.phase) * 0.22 + footAnim + panicShake;
-      const velDrag = clamp(-n.vx * 0.0024, -0.45, 0.45);
-      const ang = d.baseAngle + wag + velDrag;
+    // 2. Graceful Flowing Neural Ribbon Filaments sweeping off crown/back (NO spiky legs!)
+    const fList = n.filaments || [];
+    for (const f of fList) {
+      const flow = Math.sin(this.time * f.speed + f.phase) * 0.25;
+      const baseA = f.angle - n.facing * 0.25;
+      const sx = Math.cos(baseA) * (n.radius * 0.72);
+      const sy = Math.sin(baseA) * (n.radius * 0.72);
+      const c1x = sx - n.facing * 6 + Math.cos(baseA + flow) * (f.len * 0.55);
+      const c1y = sy + Math.sin(baseA + flow) * (f.len * 0.55);
+      const ex = sx - n.facing * (8 + clamp(Math.abs(n.vx) * 0.04, 0, 6)) + Math.cos(baseA - flow * 0.7) * f.len;
+      const ey = sy + Math.sin(baseA - flow * 0.7) * f.len;
 
-      const sx = Math.cos(ang) * (n.radius * 0.72);
-      const sy = Math.sin(ang) * (n.radius * 0.72);
-      const mx = Math.cos(ang + wag * 0.5) * (n.radius + d.length * 0.58);
-      const my = Math.sin(ang + wag * 0.5) * (n.radius + d.length * 0.58);
-      const ex = Math.cos(ang - wag * 0.35) * (n.radius + d.length);
-      const ey = Math.sin(ang - wag * 0.35) * (n.radius + d.length);
-
-      ctx.strokeStyle = teamColor;
-      ctx.lineWidth = d.isFoot ? 2.7 : 2.1;
+      const fGrad = ctx.createLinearGradient(sx, sy, ex, ey);
+      fGrad.addColorStop(0, teamColor);
+      fGrad.addColorStop(0.6, n.team.glow);
+      fGrad.addColorStop(1, 'rgba(255,255,255,0.08)');
+      ctx.strokeStyle = fGrad;
+      ctx.lineWidth = f.width;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(sx, sy);
-      ctx.quadraticCurveTo(mx, my, ex, ey);
+      ctx.quadraticCurveTo(c1x, c1y, ex, ey);
       ctx.stroke();
 
-      const fAng = ang + d.forkDir + wag * 0.3;
-      const fx = mx + Math.cos(fAng) * d.forkLen;
-      const fy = my + Math.sin(fAng) * d.forkLen;
-      ctx.lineWidth = 1.35;
+      // Delicate glowing synaptic pearl tip
+      ctx.fillStyle = n.team.core;
+      ctx.globalAlpha = 0.85;
       ctx.beginPath();
-      ctx.moveTo(mx, my);
-      ctx.lineTo(fx, fy);
-      ctx.stroke();
-
-      ctx.fillStyle = n.team.glow;
-      ctx.beginPath();
-      ctx.arc(ex, ey, 2.0, 0, Math.PI * 2);
-      ctx.arc(fx, fy, 1.4, 0, Math.PI * 2);
+      ctx.arc(ex, ey, 1.7, 0, Math.PI * 2);
       ctx.fill();
-
-      const sigT = (this.time * 0.9 + d.pulsePhase) % 2.4;
-      if (sigT < 0.8) {
-        const p = sigT / 0.8;
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(lerp(sx, ex, p), lerp(sy, ey, p), 1.4, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.globalAlpha = 1;
     }
 
-    // 3. Organic Stellate Soma Body
-    const somaPath = new Path2D();
-    const pts = 18;
-    for (let i = 0; i <= pts; i++) {
-      const a = (i / pts) * Math.PI * 2;
-      const lobe =
-        Math.sin(a * 5 + this.time * 2.2) * 0.72 +
-        Math.cos(a * 3 - this.time * 1.4) * 0.52;
-      const r = n.radius + lobe;
-      const px = Math.cos(a) * r;
-      const py = Math.sin(a) * r;
-      if (i === 0) somaPath.moveTo(px, py);
-      else somaPath.lineTo(px, py);
-    }
-    somaPath.closePath();
+    // 3. Clean Undulating Hover/Glide Energy-Cilia Pads neatly underneath (replaces stick legs!)
+    const stepShift = n.isWalking ? Math.sin(n.walkPhase) * 3.8 : 0;
+    const stepLift = n.isWalking ? Math.abs(Math.sin(n.walkPhase)) * 2.2 : 0;
+    ctx.fillStyle = n.team.glow;
+    ctx.globalAlpha = 0.88;
+    ctx.beginPath();
+    ctx.ellipse(-5 + stepShift, n.radius - 1.5 - stepLift * 0.6, 5.2, 2.7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(5 - stepShift, n.radius - 1.5 + (n.isWalking ? -2.2 + stepLift * 0.6 : 0), 5.2, 2.7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
 
-    const somaGrad = ctx.createRadialGradient(-3.5, -4.5, 1.5, 0, 0, n.radius + 2);
-    somaGrad.addColorStop(0, n.team.core);
-    somaGrad.addColorStop(0.38, teamColor);
-    somaGrad.addColorStop(0.84, n.team.dark);
-    somaGrad.addColorStop(1, '#08121a');
+    // 4. Sleek Modern Translucent Glass-Capsule Soma
+    const somaGrad = ctx.createRadialGradient(-4, -5.5, 1.5, 0, 0, n.radius + 1.5);
+    somaGrad.addColorStop(0, '#ffffff');
+    somaGrad.addColorStop(0.28, n.team.core);
+    somaGrad.addColorStop(0.58, teamColor);
+    somaGrad.addColorStop(0.92, n.team.dark);
+    somaGrad.addColorStop(1, '#07121b');
     ctx.fillStyle = somaGrad;
-    ctx.fill(somaPath);
+    ctx.beginPath();
+    // Smooth organic teardrop/orb silhouette (slightly fuller bottom, graceful rounded dome)
+    ctx.ellipse(0, 0.5, n.radius, n.radius * 0.96, 0, 0, Math.PI * 2);
+    ctx.fill();
 
+    // Subtle crisp outer Fresnel rim
     ctx.strokeStyle = isActive ? '#ffffff' : n.team.glow;
-    ctx.lineWidth = isActive ? 2.1 : 1.4;
-    ctx.stroke(somaPath);
+    ctx.lineWidth = isActive ? 2.1 : 1.45;
+    ctx.stroke();
 
-    // Distinct Team Bio-Crest on crown of soma!
-    this._drawTeamCrest(ctx, n);
-
-    // Inner Nucleus + Orbiting Cytoplasmic Organelles
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    // Inner glowing nucleus core + delicate orbiting synapse sparks
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
     ctx.beginPath();
-    ctx.arc(-2.5 * n.facing, 2.5, 5.2, 0, Math.PI * 2);
+    ctx.arc(-2.5 * n.facing, 3.2, 5.0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.44)';
-    ctx.beginPath();
-    ctx.arc(-2.8 * n.facing, 2.2, 2.2, 0, Math.PI * 2);
-    ctx.fill();
-
     for (const org of n.organelles) {
       const oa = org.ang + this.time * org.spd;
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
       ctx.beginPath();
-      ctx.arc(Math.cos(oa) * org.dist, Math.sin(oa) * org.dist, org.r, 0, Math.PI * 2);
+      ctx.arc(Math.cos(oa) * org.dist, Math.sin(oa) * org.dist + 1, org.r, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+    // Crisp glossy upper glass reflection
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.46)';
     ctx.beginPath();
-    ctx.ellipse(-4.5, -6, 4.2, 2.0, -0.5, 0, Math.PI * 2);
+    ctx.ellipse(-4.6, -6.2, 5.0, 2.2, -0.45, 0, Math.PI * 2);
     ctx.fill();
 
-    // Target Dummy Bullseye Ring
+    // Sleek minimal Team Bio-Crest floating gracefully on crown
+    this._drawTeamCrest(ctx, n);
+
     if (n.isTargetDummy) {
       ctx.strokeStyle = '#fef08a';
       ctx.lineWidth = 1.6;
@@ -829,8 +913,8 @@ class GameRenderer {
       ctx.setLineDash([]);
     }
 
-    // 4. Expressive Eyes, Brows & Mouth (responds to Idle behaviors!)
-    const eyeOffX = n.facing * 3.5;
+    // 5. Large Expressive Glossy Modern Eyes & Dynamic Mouth
+    const eyeOffX = n.facing * 3.6;
     let lookX = Math.cos(n.aimAngle) * 1.6;
     let lookY = Math.sin(n.aimAngle) * 1.4;
     if (n.idleAction === 'thinking') {
@@ -845,42 +929,46 @@ class GameRenderer {
     }
 
     const eyePositions = [
-      { x: eyeOffX - 3.1, y: -2.4 },
-      { x: eyeOffX + 3.1, y: -2.4 },
+      { x: eyeOffX - 3.6, y: -2.0 },
+      { x: eyeOffX + 3.6, y: -2.0 },
     ];
 
     if (n.dying) {
       ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 1.9;
       for (const ep of eyePositions) {
         ctx.beginPath();
-        ctx.moveTo(ep.x - 2.3, ep.y - 2.3);
-        ctx.lineTo(ep.x + 2.3, ep.y + 2.3);
-        ctx.moveTo(ep.x + 2.3, ep.y - 2.3);
-        ctx.lineTo(ep.x - 2.3, ep.y + 2.3);
+        ctx.moveTo(ep.x - 2.4, ep.y - 2.4);
+        ctx.lineTo(ep.x + 2.4, ep.y + 2.4);
+        ctx.moveTo(ep.x + 2.4, ep.y - 2.4);
+        ctx.lineTo(ep.x - 2.4, ep.y + 2.4);
         ctx.stroke();
       }
     } else if (n.idleAction === 'dozing') {
-      // Calm sleeping curved eyelids
       ctx.strokeStyle = '#0c1622';
-      ctx.lineWidth = 1.7;
+      ctx.lineWidth = 1.8;
       for (const ep of eyePositions) {
         ctx.beginPath();
-        ctx.arc(ep.x, ep.y - 0.5, 2.6, 0.15, Math.PI - 0.15);
+        ctx.arc(ep.x, ep.y - 0.5, 2.7, 0.15, Math.PI - 0.15);
         ctx.stroke();
       }
     } else if (n.blinkDur > 0 && n.emotion === 'normal') {
       ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.7;
       for (const ep of eyePositions) {
         ctx.beginPath();
-        ctx.moveTo(ep.x - 2.6, ep.y);
-        ctx.lineTo(ep.x + 2.6, ep.y);
+        ctx.moveTo(ep.x - 2.7, ep.y);
+        ctx.lineTo(ep.x + 2.7, ep.y);
         ctx.stroke();
       }
     } else {
-      const eyeR = n.emotion === 'panic' ? 4.2 : 3.4;
+      const eyeR = n.emotion === 'panic' ? 4.4 : 3.8;
       for (const ep of eyePositions) {
+        ctx.fillStyle = '#0a141f';
+        ctx.beginPath();
+        ctx.arc(ep.x, ep.y, eyeR + 0.5, 0, Math.PI * 2);
+        ctx.fill();
+
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
         ctx.arc(ep.x, ep.y, eyeR, 0, Math.PI * 2);
@@ -888,98 +976,98 @@ class GameRenderer {
 
         ctx.fillStyle = n.team.dark;
         ctx.beginPath();
-        ctx.arc(ep.x + lookX, ep.y + lookY, n.emotion === 'panic' ? 1.8 : 2.1, 0, Math.PI * 2);
+        ctx.arc(ep.x + lookX, ep.y + lookY, n.emotion === 'panic' ? 1.9 : 2.35, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = '#050b12';
         ctx.beginPath();
-        ctx.arc(ep.x + lookX, ep.y + lookY, n.emotion === 'panic' ? 1.1 : 1.35, 0, Math.PI * 2);
+        ctx.arc(ep.x + lookX, ep.y + lookY, n.emotion === 'panic' ? 1.15 : 1.45, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(ep.x + lookX - 0.7, ep.y + lookY - 0.8, 0.75, 0, Math.PI * 2);
+        ctx.arc(ep.x + lookX - 0.8, ep.y + lookY - 0.9, 0.85, 0, Math.PI * 2);
         ctx.fill();
       }
 
       if (n.emotion === 'aiming' || isActive) {
         ctx.strokeStyle = '#0a141e';
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.7;
         ctx.beginPath();
-        ctx.moveTo(eyeOffX - 6.0, -6.5);
+        ctx.moveTo(eyeOffX - 6.5, -6.5);
         ctx.lineTo(eyeOffX, -4.6);
-        ctx.lineTo(eyeOffX + 6.0, -6.5);
+        ctx.lineTo(eyeOffX + 6.5, -6.5);
         ctx.stroke();
       } else if (n.idleAction === 'thinking' || n.idleAction === 'looking') {
-        // Raised curious eyebrow
         ctx.strokeStyle = '#0a141e';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.arc(eyeOffX + 3.0, -5.8, 2.8, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.arc(eyeOffX + 3.2, -6.0, 2.8, Math.PI * 1.15, Math.PI * 1.85);
         ctx.stroke();
       }
     }
 
-    // Animated Mouth (chomps when nibbling, gasps in panic, smiles normally!)
     if (!n.dying) {
       ctx.strokeStyle = '#0a141e';
-      ctx.lineWidth = 1.35;
+      ctx.lineWidth = 1.4;
       ctx.lineCap = 'round';
       if (n.emotion === 'panic') {
         ctx.fillStyle = '#0a141e';
         ctx.beginPath();
-        ctx.ellipse(eyeOffX, 4.4, 2.3, 3.1, 0, 0, Math.PI * 2);
+        ctx.ellipse(eyeOffX, 4.9, 2.3, 3.0, 0, 0, Math.PI * 2);
         ctx.fill();
       } else if (n.idleAction === 'nibbling') {
         const chomp = 1.2 + Math.abs(Math.sin(n.idlePhase * 12)) * 2.4;
         ctx.fillStyle = '#2b0d14';
         ctx.beginPath();
-        ctx.ellipse(eyeOffX + n.facing * 1.5, 4.4, 2.8, chomp, 0, 0, Math.PI * 2);
+        ctx.ellipse(eyeOffX + n.facing * 1.4, 4.8, 2.7, chomp, 0, 0, Math.PI * 2);
         ctx.fill();
       } else if (n.emotion === 'hurt') {
         ctx.beginPath();
-        ctx.arc(eyeOffX, 5.8, 2.8, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.arc(eyeOffX, 6.2, 2.8, Math.PI * 1.15, Math.PI * 1.85);
         ctx.stroke();
       } else if (n.idleAction === 'dozing') {
         ctx.beginPath();
-        ctx.arc(eyeOffX, 4.2, 1.5, 0, Math.PI * 2);
+        ctx.arc(eyeOffX, 4.8, 1.4, 0, Math.PI * 2);
         ctx.stroke();
       } else if (n.emotion === 'aiming') {
         ctx.beginPath();
-        ctx.moveTo(eyeOffX - 2.6, 4.2);
-        ctx.lineTo(eyeOffX + 2.6, 3.7);
+        ctx.moveTo(eyeOffX - 2.6, 4.7);
+        ctx.lineTo(eyeOffX + 2.6, 4.2);
         ctx.stroke();
       } else {
         ctx.beginPath();
-        ctx.arc(eyeOffX, 3.1, 2.6, 0.2, Math.PI - 0.2);
+        ctx.arc(eyeOffX, 3.6, 2.6, 0.2, Math.PI - 0.2);
         ctx.stroke();
       }
     }
 
-    // Cute Thinking Dendrite touching chin!
-    if (n.idleAction === 'thinking' && !n.dying) {
-      ctx.strokeStyle = n.team.glow;
-      ctx.lineWidth = 2.0;
+    // Bat Swing Energy Arc!
+    if (n.batSwingTimer > 0) {
+      const p = 1 - n.batSwingTimer / 0.28;
+      ctx.strokeStyle = '#fbbf24';
+      ctx.globalAlpha = 1 - p;
+      ctx.lineWidth = 7 * (1 - p) + 2;
       ctx.beginPath();
-      ctx.moveTo(n.facing * 9, 7);
-      ctx.quadraticCurveTo(n.facing * 11, 2, eyeOffX + n.facing * 1.5, 5.2);
+      ctx.arc(0, 0, 30, n.aimAngle - 1.1, n.aimAngle + 1.1);
       ctx.stroke();
+      ctx.globalAlpha = 1;
     }
 
-    // 5. Detailed Held Bio-Weapon
+    // Held Weapon
     if (isActive && !n.dying && !n.tumbling && game.phase !== 'resolving' && n.idleAction !== 'nibbling') {
       this._drawHeldWeapon(ctx, n, game.selectedWeaponId);
     }
 
-    ctx.restore(); // End rotate & scale
+    ctx.restore();
 
-    // 6. Floating Idle Icons (Thinking '?', Sleeping 'zZ', Danger Sweat!)
+    // Floating Idle Icons ('?', '💡', 'zZ', sweat drop)
     if (!n.dying) {
       if (n.dangerPanic) {
         const dropY = -16 + ((this.time * 24) % 10);
         ctx.fillStyle = '#7dd3fc';
         ctx.beginPath();
-        ctx.arc(-n.facing * 11, dropY, 2.2, 0, Math.PI * 2);
+        ctx.arc(-n.facing * 12, dropY, 2.3, 0, Math.PI * 2);
         ctx.fill();
       } else if (n.idleAction === 'thinking') {
         const bob = Math.sin(n.idlePhase * 4) * 2.5;
@@ -998,9 +1086,9 @@ class GameRenderer {
       }
     }
 
-    // 7. Floating Name, Role Icon & HP Pill
+    // Floating Nameplate
     if (!n.dying) {
-      const barY = -34;
+      const barY = -36;
       ctx.font = '700 10.5px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -1027,22 +1115,21 @@ class GameRenderer {
         const bounce = Math.sin(this.time * 6.5) * 4;
         ctx.fillStyle = game.overdriveArmed ? '#fef08a' : n.team.glow;
         ctx.beginPath();
-        ctx.moveTo(0, -48 + bounce);
-        ctx.lineTo(-6, -57 + bounce);
-        ctx.lineTo(6, -57 + bounce);
+        ctx.moveTo(0, -50 + bounce);
+        ctx.lineTo(-6, -59 + bounce);
+        ctx.lineTo(6, -59 + bounce);
         ctx.closePath();
         ctx.fill();
       }
     }
 
-    // 8. Speech Bubble
     if (n.speech) {
       const alpha = clamp(n.speech.timer * 1.5, 0, 1);
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.font = '600 11px system-ui, sans-serif';
       const tw = ctx.measureText(n.speech.text).width + 16;
-      const by = -66;
+      const by = -68;
       ctx.fillStyle = 'rgba(10, 22, 32, 0.92)';
       ctx.strokeStyle = n.team.color;
       ctx.lineWidth = 1.25;
@@ -1062,40 +1149,39 @@ class GameRenderer {
 
   _drawTeamCrest(ctx, n) {
     const crest = n.team.crest || 'crystal';
+    const floatY = Math.sin(this.time * 3.5 + n.breathPhase) * 1.4;
     ctx.save();
+    ctx.translate(0, -17 + floatY);
     ctx.fillStyle = n.team.glow;
-    ctx.strokeStyle = n.team.core;
-    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 0.9;
     if (crest === 'crystal') {
+      // Sleek floating diamond halo
       ctx.beginPath();
-      ctx.moveTo(-4, -12.5);
-      ctx.lineTo(0, -19);
-      ctx.lineTo(4, -12.5);
+      ctx.moveTo(0, -5);
+      ctx.lineTo(4, 0);
+      ctx.lineTo(0, 4);
+      ctx.lineTo(-4, 0);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
     } else if (crest === 'spikes') {
+      // Glowing crown energy arc
+      ctx.strokeStyle = n.team.glow;
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.moveTo(-6, -12);
-      ctx.lineTo(-4, -18);
-      ctx.lineTo(-1, -13);
-      ctx.lineTo(2, -19);
-      ctx.lineTo(5, -12);
-      ctx.closePath();
-      ctx.fill();
+      ctx.ellipse(0, 1.5, 8.5, 2.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
     } else if (crest === 'leaf') {
       ctx.beginPath();
-      ctx.ellipse(-2.5, -16, 4.5, 2.2, -0.5, 0, Math.PI * 2);
-      ctx.ellipse(2.5, -16, 4.5, 2.2, 0.5, 0, Math.PI * 2);
+      ctx.ellipse(-3, 0, 4.2, 2.0, -0.45, 0, Math.PI * 2);
+      ctx.ellipse(3, 0, 4.2, 2.0, 0.45, 0, Math.PI * 2);
       ctx.fill();
     } else if (crest === 'horns') {
       ctx.strokeStyle = n.team.glow;
       ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.moveTo(-4, -12);
-      ctx.quadraticCurveTo(-7, -18, -3, -19);
-      ctx.moveTo(4, -12);
-      ctx.quadraticCurveTo(7, -18, 3, -19);
+      ctx.arc(0, 2, 7, Math.PI * 1.15, Math.PI * 1.85);
       ctx.stroke();
     }
     ctx.restore();
@@ -1107,21 +1193,13 @@ class GameRenderer {
     ctx.save();
     ctx.rotate(n.aimAngle);
 
-    if (weaponId === 'bazooka') {
+    if (weaponId === 'bazooka' || weaponId === 'homing' || weaponId === 'flamethrower') {
       ctx.fillStyle = '#132431';
       ctx.strokeStyle = w.color;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.roundRect(3, -4.5, 22, 9, 3.5);
+      ctx.roundRect(4, -4.5, 22, 9, 3.5);
       ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(10, -4);
-      ctx.lineTo(10, 4);
-      ctx.moveTo(16, -4);
-      ctx.lineTo(16, 4);
       ctx.stroke();
       ctx.fillStyle = w.color;
       ctx.beginPath();
@@ -1143,6 +1221,14 @@ class GameRenderer {
       ctx.moveTo(17, 2.5);
       ctx.lineTo(24, 3.5);
       ctx.stroke();
+    } else if (weaponId === 'bat') {
+      ctx.fillStyle = '#fbbf24';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(10, -2.8, 17, 5.6, 2.8);
+      ctx.fill();
+      ctx.stroke();
     } else if (weaponId === 'drill') {
       ctx.fillStyle = w.color;
       ctx.beginPath();
@@ -1154,20 +1240,19 @@ class GameRenderer {
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1.1;
       ctx.stroke();
-    } else if (weaponId === 'grenade' || weaponId === 'cluster' || weaponId === 'supernova') {
+    } else if (
+      weaponId === 'grenade' ||
+      weaponId === 'cluster' ||
+      weaponId === 'banana' ||
+      weaponId === 'supernova'
+    ) {
       const r = weaponId === 'supernova' ? 6.2 : 5.0;
       ctx.fillStyle = w.color;
       ctx.beginPath();
       ctx.arc(15, 0, r, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(13.5, -1.5, r * 0.35, 0, Math.PI * 2);
-      ctx.fill();
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(15, 0, r, 0, Math.PI * 2);
       ctx.stroke();
     } else if (weaponId === 'rope') {
       ctx.strokeStyle = '#a7f3d0';
@@ -1187,24 +1272,39 @@ class GameRenderer {
     const w = WEAPON_BY_ID[game.selectedWeaponId];
     if (!w) return;
 
-    if (w.category === 'target' || w.category === 'teleport') {
+    // Map-tap placement preview for Air Strike, Teleport, Homing target, or Girder!
+    if (w.category === 'target' || w.category === 'teleport' || w.category === 'girder') {
       if (showReticle && game.mouseWorld) {
         const mx = game.mouseWorld.x;
         const my = game.mouseWorld.y;
         ctx.save();
-        ctx.strokeStyle = w.color;
-        ctx.lineWidth = 2.2;
-        ctx.setLineDash([5, 4]);
-        ctx.beginPath();
-        ctx.arc(mx, my, 24 + Math.sin(this.time * 6) * 3, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        if (w.category === 'target') {
-          ctx.strokeStyle = `${w.color}66`;
+        if (w.category === 'girder') {
+          ctx.translate(mx, my);
+          ctx.rotate(n.aimAngle);
+          ctx.fillStyle = 'rgba(45, 212, 191, 0.35)';
+          ctx.strokeStyle = '#99f6e4';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 4]);
           ctx.beginPath();
-          ctx.moveTo(mx, 0);
-          ctx.lineTo(mx, my);
+          ctx.roundRect(-74, -9, 148, 18, 6);
+          ctx.fill();
           ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          ctx.strokeStyle = w.color;
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.arc(mx, my, 24 + Math.sin(this.time * 6) * 3, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          if (w.category === 'target') {
+            ctx.strokeStyle = `${w.color}66`;
+            ctx.beginPath();
+            ctx.moveTo(mx, 0);
+            ctx.lineTo(mx, my);
+            ctx.stroke();
+          }
         }
         ctx.restore();
       }
@@ -1213,11 +1313,10 @@ class GameRenderer {
 
     ctx.save();
 
-    // 1. Previous-Shot Ghost Marker (positioned cleanly outside nameplate!)
     if (showReticle && game.lastPlayerShot && w.chargeable) {
       const ghost = game.lastPlayerShot;
-      const gx = n.x + Math.cos(ghost.angle) * 86;
-      const gy = n.y + Math.sin(ghost.angle) * 86;
+      const gx = n.x + Math.cos(ghost.angle) * 90;
+      const gy = n.y + Math.sin(ghost.angle) * 90;
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
       ctx.lineWidth = 1.4;
       ctx.setLineDash([3, 3]);
@@ -1231,9 +1330,8 @@ class GameRenderer {
       ctx.fillText(`Прошл: ${Math.round(ghost.power * 100)}%`, gx, gy - 10);
     }
 
-    // 2. Crisp Aim Reticle + Elevation Degree Badge
-    const rx = n.x + Math.cos(n.aimAngle) * 64;
-    const ry = n.y + Math.sin(n.aimAngle) * 64;
+    const rx = n.x + Math.cos(n.aimAngle) * 66;
+    const ry = n.y + Math.sin(n.aimAngle) * 66;
     if (showReticle) {
       const col = game.overdriveArmed ? '#fef08a' : w.color;
       ctx.strokeStyle = col;
@@ -1263,13 +1361,18 @@ class GameRenderer {
       ctx.fillText(`${deg >= 0 ? '+' : ''}${deg}°`, rx, ry + 24.5);
     }
 
-    // 3. Portal-Aware Wind-Compensated Trajectory Preview!
     const aid = game.settings.trajectoryAid;
     if (showReticle && aid !== 'off' && (w.chargeable || w.category === 'hitscan')) {
       if (w.category === 'hitscan') {
         const endX = n.x + Math.cos(n.aimAngle) * 280;
         const endY = n.y + Math.sin(n.aimAngle) * 280;
-        const hit = game.terrain.raycast(n.x + Math.cos(n.aimAngle) * 18, n.y + Math.sin(n.aimAngle) * 18, endX, endY, 3);
+        const hit = game.terrain.raycast(
+          n.x + Math.cos(n.aimAngle) * 18,
+          n.y + Math.sin(n.aimAngle) * 18,
+          endX,
+          endY,
+          3
+        );
         ctx.strokeStyle = `${w.color}88`;
         ctx.lineWidth = 1.5;
         ctx.setLineDash([4, 6]);
@@ -1301,7 +1404,6 @@ class GameRenderer {
           px += pvx * 0.04;
           py += pvy * 0.04;
 
-          // Trace straight through linked Synaptic Portals!
           if (!portalUsed && game.portals && game.portals.length >= 2) {
             for (const p of game.portals) {
               if (p.partner && Math.hypot(px - p.x, py - p.y) < p.radius + 4) {
@@ -1335,7 +1437,6 @@ class GameRenderer {
       }
     }
 
-    // 4. Charging Power Arc + Exact Percentage Readout
     if (game.phase === 'charging') {
       const p = clamp(game.chargePower, 0, 1);
       const startA = n.aimAngle - 0.62;
@@ -1359,10 +1460,10 @@ class GameRenderer {
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(6, 15, 22, 0.88)';
       ctx.beginPath();
-      ctx.roundRect(n.x - 24, n.y - 74, 48, 20, 6);
+      ctx.roundRect(n.x - 24, n.y - 76, 48, 20, 6);
       ctx.fill();
       ctx.fillStyle = pColor;
-      ctx.fillText(pct, n.x, n.y - 60);
+      ctx.fillText(pct, n.x, n.y - 62);
     }
 
     ctx.restore();
@@ -1403,10 +1504,9 @@ class GameRenderer {
         ctx.globalAlpha = 1;
       }
 
-      if (p.type === 'bazooka' || p.type === 'airstrike') {
-        // Detailed Bio-Rocket with stabilizer fins & pulsing plasma thruster flame!
+      if (p.type === 'bazooka' || p.type === 'airstrike' || p.type === 'homing') {
         const flameLen = 7 + Math.sin(this.time * 42) * 3.5;
-        ctx.fillStyle = '#fde047';
+        ctx.fillStyle = p.type === 'homing' ? '#38bdf8' : '#fde047';
         ctx.beginPath();
         ctx.moveTo(-7, -3);
         ctx.lineTo(-7 - flameLen, 0);
@@ -1414,7 +1514,6 @@ class GameRenderer {
         ctx.closePath();
         ctx.fill();
 
-        // Stabilizer fins
         ctx.fillStyle = col;
         ctx.beginPath();
         ctx.moveTo(-6, -3.5);
@@ -1425,7 +1524,6 @@ class GameRenderer {
         ctx.lineTo(-3, 3.5);
         ctx.fill();
 
-        // Streamlined body + bright nosecone
         ctx.fillStyle = '#f8fafc';
         ctx.beginPath();
         ctx.ellipse(0, 0, 9.5, 4.2, 0, 0, Math.PI * 2);
@@ -1438,8 +1536,26 @@ class GameRenderer {
         ctx.beginPath();
         ctx.arc(5.5, 0, 2.2, 0, Math.PI * 2);
         ctx.fill();
+      } else if (p.type === 'banana' || p.type === 'subbanana') {
+        // Golden Banana Bomb Crescent!
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = '#713f12';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius, 0.3, Math.PI * 1.45);
+        ctx.quadraticCurveTo(-2, -1, Math.cos(0.3) * p.radius, Math.sin(0.3) * p.radius);
+        ctx.fill();
+        ctx.stroke();
+      } else if (p.type === 'flame') {
+        const fg = ctx.createRadialGradient(0, 0, 0.5, 0, 0, p.radius * 1.4);
+        fg.addColorStop(0, '#fef08a');
+        fg.addColorStop(0.55, '#fb7165');
+        fg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius * 1.4, 0, Math.PI * 2);
+        ctx.fill();
       } else if (p.type === 'supernova') {
-        // Ornate Holy Reliquary Orb with dual rotating golden halos!
         ctx.strokeStyle = '#fef08a';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
@@ -1461,7 +1577,6 @@ class GameRenderer {
         ctx.lineWidth = 1.8;
         ctx.stroke();
       } else {
-        // Detailed Ribbed Bio-Grenade / Cluster Capsule with blinking fuse LED!
         ctx.fillStyle = '#0f222d';
         ctx.beginPath();
         ctx.arc(0, 0, p.radius + 0.6, 0, Math.PI * 2);
@@ -1470,7 +1585,6 @@ class GameRenderer {
         ctx.lineWidth = 2.0;
         ctx.stroke();
 
-        // Blinking core LED (flashes rapid under 1s!)
         const blinkRate = p.fuse < 1.1 ? 26 : 8;
         const ledOn = Math.sin(this.time * blinkRate) > -0.2;
         ctx.fillStyle = ledOn ? (p.fuse < 1.1 ? '#ff5555' : col) : '#1e293b';
@@ -1478,13 +1592,12 @@ class GameRenderer {
         ctx.arc(0, 0, p.radius * 0.48, 0, Math.PI * 2);
         ctx.fill();
 
-        // Top cap pin
         ctx.fillStyle = '#e2e8f0';
         ctx.fillRect(-2, -p.radius - 2.5, 4, 2.5);
       }
       ctx.restore();
 
-      if (p.type === 'grenade' || p.type === 'cluster') {
+      if (p.type === 'grenade' || p.type === 'cluster' || p.type === 'banana') {
         ctx.font = '800 11px ui-monospace, monospace';
         ctx.textAlign = 'center';
         ctx.fillStyle = p.fuse < 1.1 ? '#ff786e' : '#ffffff';
@@ -1679,7 +1792,6 @@ class GameRenderer {
     ctx.fillStyle = theme.waterMid;
     ctx.fillRect(mx, wy, mw, mh - (wy - my));
 
-    // Portals on minimap
     for (const p of game.portals || []) {
       const px = mx + (p.x / WORLD_WIDTH) * mw;
       const py = my + (p.y / WORLD_HEIGHT) * mh;

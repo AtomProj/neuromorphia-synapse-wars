@@ -1,0 +1,96 @@
+rules_version = '2';
+
+// ============================================================================
+// NEUROMORPHIA: SYNAPSE WARS — Cloud Firestore Security Rules
+//
+// Assumed Data Model (see firebase-blueprint.json):
+//   /profiles/{userId}
+//     Public, strictly PII-free player profile (uid, displayName, photoURL,
+//     preferredTeam, level, xp, wins, losses, coopWins, soloWins, soloMatches,
+//     matchesPlayed, totalDamage, shotsFired, shotsHit, weaponCounts,
+//     createdAt, updatedAt). No email addresses, tokens, or secrets stored.
+//   /rooms/{roomId}
+//     Multiplayer game room (roomId, code, hostUid, mode, status, isPublic,
+//     wasPublic, isRanked, maxPlayers, memberIds[], seats[], settings, mapSeed,
+//     turnSeq, turnPhase, activeTeamIndex, lastSnapshot, turnStats,
+//     pendingOutcome, winnerSide, winnerTeamIndex, matchId, timestamps).
+//   /rooms/{roomId}/turns/{turnSeq}
+//     Append-only synchronized turn action record (turnSeq, roomId, turnNumber,
+//     actorUid, teamIndex, neuronId, isBotTurn, startPos, weaponId, aimAngle,
+//     extraShotAngle, power, fuse, targetPos, overdrive, damageDealt, kills,
+//     portalUsed, createdAt).
+//   /matches/{matchId}
+//     Completed match summary & compact turn log (matchId, roomId, mode,
+//     mapType, mapSeed, participantIds[], participants[], winnerSide,
+//     winnerName, turnsPlayed, turnSummary[], isPublic, createdAt).
+//   /soloSessions/{sessionId}
+//     Server-only anti-farming session tokens (denied to all clients).
+//
+// Access Matrix (Authoritative Backend Writes Only):
+//   Collection                  | Read                                           | Write
+//   ----------------------------|------------------------------------------------|-------
+//   /profiles/{userId}          | Any signed-in user (leaderboard & profiles)    | Denied (server Admin SDK only)
+//   /rooms/{roomId}             | Signed-in & (isPublic || uid in memberIds)     | Denied (server Admin SDK only)
+//   /rooms/{roomId}/turns/{seq} | Signed-in & parent room exists + readable      | Denied (server Admin SDK only)
+//   /matches/{matchId}          | Signed-in & (isPublic || uid in participantIds)| Denied (server Admin SDK only)
+//   /soloSessions/{sessionId}   | Denied (server Admin SDK only)                 | Denied (server Admin SDK only)
+//   /{document=**}              | Denied                                         | Denied
+//
+// Note: All mutations (profile updates, room lifecycle, turn actions, match
+// settlement, XP/level calculations, solo sessions) execute strictly on the
+// Express backend using firebase-admin after verifying the Auth ID token.
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function canReadRoomData(data) {
+      return data.get('isPublic', false) == true ||
+        (data.get('memberIds', []) is list && request.auth.uid in data.get('memberIds', []));
+    }
+
+    function canReadRoom(roomId) {
+      return exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+        canReadRoomData(get(/databases/$(database)/documents/rooms/$(roomId)).data);
+    }
+
+    // Strictly PII-free public player profiles & XP leaderboard
+    match /profiles/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    // Online multiplayer rooms (PvP and Co-op vs Bots)
+    match /rooms/{roomId} {
+      allow read: if isAuthenticated() && (
+        resource.data.isPublic == true ||
+        (resource.data.memberIds is list && request.auth.uid in resource.data.memberIds)
+      );
+      allow write: if false;
+
+      // Append-only synchronized turn logs inside a room
+      match /turns/{turnSeq} {
+        allow read: if isAuthenticated() && canReadRoom(roomId);
+        allow write: if false;
+      }
+    }
+
+    // Completed match archives and compact telemetry logs
+    match /matches/{matchId} {
+      allow read: if isAuthenticated() && (
+        resource.data.isPublic == true ||
+        (resource.data.participantIds is list && request.auth.uid in resource.data.participantIds)
+      );
+      allow write: if false;
+    }
+
+    // Default deny everything else (including /soloSessions)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

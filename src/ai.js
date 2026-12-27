@@ -150,7 +150,7 @@ class BotAI {
 
   _computePlan(neuron, game, diff, skipWalk = false, forceWeapon = null) {
     const enemies = game.neurons.filter(
-      (n) => n.alive && !n.dying && n.teamIndex !== neuron.teamIndex
+      (n) => n.alive && !n.dying && n.side !== neuron.side
     );
     if (enemies.length === 0) return null;
 
@@ -241,6 +241,9 @@ class BotAI {
     if ((team.ammo.cluster || 0) > 0 && Math.random() < diff.useSpecials) {
       candidateWeapons.push('cluster');
     }
+    if ((team.ammo.banana || 0) > 0 && Math.random() < diff.useSpecials * 0.5) {
+      candidateWeapons.push('banana');
+    }
     if ((team.ammo.supernova || 0) > 0 && Math.random() < diff.useSpecials * 0.45 && scoredTargets[0].dist > 180) {
       candidateWeapons.push('supernova');
     }
@@ -291,7 +294,7 @@ class BotAI {
               if (d < weapon.blastRadius + 22) {
                 const factor = clamp(1 - d / (weapon.blastRadius + 22), 0.1, 1);
                 const val = factor * weapon.damage;
-                if (n.teamIndex !== neuron.teamIndex) {
+                if (n.side !== neuron.side) {
                   score += val * 1.4;
                 } else {
                   score -= val * 2.2;

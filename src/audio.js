@@ -291,6 +291,45 @@ class SoundEngine {
     osc.stop(now + 0.16);
   }
 
+  playBatSwing() {
+    if (this.volume <= 0.01) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(110, now + 0.18);
+    g.gain.setValueAtTime(this.volume * 0.34, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.21);
+  }
+
+  playFlame() {
+    if (this.volume <= 0.01) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.noiseBuffer) return;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(650 + Math.random() * 250, now);
+    bp.Q.value = 1.4;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(this.volume * 0.09, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + 0.1);
+  }
+
   playSplash() {
     if (this.volume <= 0.01) return;
     const ctx = this.ensureContext();

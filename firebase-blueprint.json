@@ -1,0 +1,147 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "Player Profile",
+      "description": "Strictly PII-free public player profile, XP, rank, and gameplay telemetry for Neuromorphia Synapse Wars.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID", "maxLength": 128 },
+        "displayName": { "type": "string", "description": "Public player nickname (defaults to first-word alias, never full legal name)", "maxLength": 24 },
+        "photoURL": { "type": "string", "description": "Optional https avatar URL", "maxLength": 512 },
+        "preferredTeam": { "type": "integer", "description": "Default team preset index 0..3" },
+        "level": { "type": "integer", "description": "Current player level derived from XP" },
+        "xp": { "type": "integer", "description": "Cumulative experience points" },
+        "wins": { "type": "integer", "description": "Total ranked multiplayer matches won" },
+        "losses": { "type": "integer", "description": "Total ranked multiplayer matches lost" },
+        "coopWins": { "type": "integer", "description": "Ranked Co-op matches won against bots" },
+        "soloWins": { "type": "integer", "description": "Solo/practice matches won against bots" },
+        "soloMatches": { "type": "integer", "description": "Total solo/practice matches played" },
+        "matchesPlayed": { "type": "integer", "description": "Total ranked multiplayer matches" },
+        "totalDamage": { "type": "integer", "description": "Total enemy damage dealt" },
+        "shotsFired": { "type": "integer", "description": "Total shots fired" },
+        "shotsHit": { "type": "integer", "description": "Total shots that hit an enemy" },
+        "weaponCounts": { "type": "object", "description": "Map of weaponId to usage count" },
+        "createdAt": { "type": "string", "description": "ISO timestamp of account creation" },
+        "updatedAt": { "type": "string", "description": "ISO timestamp of last update" }
+      },
+      "required": ["uid", "displayName", "level", "xp", "wins", "losses", "matchesPlayed"]
+    },
+    "GameRoom": {
+      "title": "Game Room",
+      "description": "Online multiplayer room supporting PvP and Co-op vs Bots with invite codes, strict turn phase state machine, and two-party outcome confirmation.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string", "maxLength": 128 },
+        "code": { "type": "string", "maxLength": 8, "pattern": "^[A-Z2-9]{6}$" },
+        "hostUid": { "type": "string", "maxLength": 128 },
+        "mode": { "type": "string", "description": "pvp or coop", "maxLength": 12 },
+        "status": { "type": "string", "description": "waiting, active, or completed", "maxLength": 16 },
+        "isPublic": { "type": "boolean" },
+        "wasPublic": { "type": "boolean", "description": "Whether room originated as public (preserves privacy when archiving matches)" },
+        "isRanked": { "type": "boolean", "description": "True for PvP or Co-op with 2+ human players" },
+        "maxPlayers": { "type": "integer" },
+        "memberIds": { "type": "array", "description": "Unique list of participant UIDs" },
+        "seats": { "type": "array", "description": "Seat objects with uid, displayName, photoURL, teamIndex, teamName, ready, side, isBot, order" },
+        "settings": { "type": "object", "description": "Match settings (mapType, neuronsPerTeam, startingHp, turnTime, botDifficulty, botTeams, windMode, gravityMode, suddenDeathSec, fallDamage, synapseFeatures, crateFrequency)" },
+        "mapSeed": { "type": "integer", "description": "Deterministic Mulberry32 seed for terrain/spawns/portals" },
+        "turnSeq": { "type": "integer", "description": "Monotonic action counter (max 150)" },
+        "turnPhase": { "type": "string", "description": "awaiting_action or awaiting_settle" },
+        "activeTeamIndex": { "type": "integer", "description": "Index of active team" },
+        "lastSnapshot": { "type": ["object", "null"], "description": "Validated neuron positions, HP, waterLevel, wind, and turn state" },
+        "turnStats": { "type": "object", "description": "Transactional aggregates (damageByTeam, shotsByTeam, hitsByTeam, weaponsByTeam, compactTurns)" },
+        "pendingOutcome": { "type": ["object", "null"], "description": "Pending outcome awaiting opponent confirmation" },
+        "winnerSide": { "type": "string", "maxLength": 32 },
+        "winnerTeamIndex": { "type": "integer" },
+        "matchId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["roomId", "code", "hostUid", "mode", "status", "isPublic", "maxPlayers", "memberIds", "seats", "settings", "turnSeq"]
+    },
+    "TurnLog": {
+      "title": "Turn Log",
+      "description": "Immutable turn action record inside a room for deterministic replay and future adaptive AI training.",
+      "type": "object",
+      "properties": {
+        "turnSeq": { "type": "integer" },
+        "roomId": { "type": "string", "maxLength": 128 },
+        "turnNumber": { "type": "integer" },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "teamIndex": { "type": "integer" },
+        "neuronId": { "type": "string", "maxLength": 64 },
+        "isBotTurn": { "type": "boolean" },
+        "startPos": { "type": ["object", "null"] },
+        "weaponId": { "type": "string", "maxLength": 32 },
+        "aimAngle": { "type": "number" },
+        "extraShotAngle": { "type": ["number", "null"] },
+        "power": { "type": "number" },
+        "fuse": { "type": "integer" },
+        "targetPos": { "type": ["object", "null"] },
+        "overdrive": { "type": "boolean" },
+        "damageDealt": { "type": "integer" },
+        "kills": { "type": "integer" },
+        "portalUsed": { "type": "boolean" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["turnSeq", "roomId", "actorUid", "teamIndex", "weaponId", "aimAngle", "power"]
+    },
+    "MatchRecord": {
+      "title": "Match Record",
+      "description": "Completed match summary with compact turn telemetry for history, leaderboards, and AI datasets.",
+      "type": "object",
+      "properties": {
+        "matchId": { "type": "string", "maxLength": 128 },
+        "roomId": { "type": "string", "maxLength": 128 },
+        "mode": { "type": "string", "description": "pvp, coop, or solo", "maxLength": 12 },
+        "mapType": { "type": "string", "maxLength": 24 },
+        "mapSeed": { "type": "integer" },
+        "participantIds": { "type": "array" },
+        "participants": { "type": "array" },
+        "winnerSide": { "type": "string", "maxLength": 32 },
+        "winnerName": { "type": "string", "maxLength": 48 },
+        "turnsPlayed": { "type": "integer" },
+        "turnSummary": { "type": "array" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["matchId", "mode", "mapType", "participantIds", "participants", "winnerSide", "turnsPlayed", "isPublic"]
+    },
+    "SoloSession": {
+      "title": "Solo Session",
+      "description": "Server-only anti-farming session token for solo matches (denied to all clients).",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "mapType": { "type": "string" },
+        "botDifficulty": { "type": "string" },
+        "mapSeed": { "type": "integer" },
+        "startedAtMs": { "type": "integer" },
+        "consumed": { "type": "boolean" }
+      },
+      "required": ["sessionId", "uid", "startedAtMs", "consumed"]
+    }
+  },
+  "firestore": {
+    "/profiles/{userId}": {
+      "schema": "PlayerProfile",
+      "description": "Public PII-free player profiles, stats, XP, and favorite weapon counters"
+    },
+    "/rooms/{roomId}": {
+      "schema": "GameRoom",
+      "description": "Active and waiting multiplayer rooms for PvP and Co-op vs Bots"
+    },
+    "/rooms/{roomId}/turns/{turnSeq}": {
+      "schema": "TurnLog",
+      "description": "Append-only synchronized turn log for replay and telemetry"
+    },
+    "/matches/{matchId}": {
+      "schema": "MatchRecord",
+      "description": "Completed match archives and compact move logs"
+    },
+    "/soloSessions/{sessionId}": {
+      "schema": "SoloSession",
+      "description": "Server-only anti-farming tokens for solo matches"
+    }
+  }
+}

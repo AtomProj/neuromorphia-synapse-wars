@@ -1,5 +1,5 @@
 // ============================================================================
-// NEUROMORPHIA: SYNAPSE WARS — Free Camera Pan, Button Aiming & Portals
+// NEUROMORPHIA: SYNAPSE WARS — 17 Weapons, Co-op/PvP Sync & Telemetry Engine
 // ============================================================================
 
 class SynapseGame {
@@ -17,6 +17,7 @@ class SynapseGame {
     this.neurons = [];
     this.projectiles = [];
     this.mines = [];
+    this.sheeps = [];
     this.crates = [];
     this.synapseNodes = [];
     this.portals = [];
@@ -27,6 +28,37 @@ class SynapseGame {
     this.paused = false;
     this.inLobby = true;
     this.isTraining = false;
+
+    // Online multiplayer state
+    this.isOnline = false;
+    this.onlineRoom = null;
+    this.localUid = null;
+    this.isOnlineHost = false;
+    this.waitingRemoteTurn = false;
+    this.onlineTurnSeq = 0;
+    this.appliedTurnSeqs = new Set();
+    this.pendingRemoteTurn = null;
+    this.onlineSettleSent = false;
+    this.onlineConfirmSent = false;
+    this._actionPromise = null;
+    this._finishingTurn = false;
+    this.pendingSecondShotAngle = null;
+
+    // Match telemetry (for profile XP, match logs & future adaptive AI datasets)
+    this.matchSeed = 0;
+    this.soloSessionId = null;
+    this.turnStartPos = null;
+    this.turnDamage = 0;
+    this.turnKills = 0;
+    this.turnPortalUsed = false;
+    this.turnWeaponUsed = null;
+    this.turnAimUsed = 0;
+    this.turnPowerUsed = 0;
+    this.turnTargetUsed = null;
+    this.turnOverdriveUsed = false;
+    this.turnActionSent = false;
+    this.turnExtraShotAngle = null;
+    this.soloStats = { damage: 0, shots: 0, hits: 0, weaponCounts: {}, turnSummary: [] };
 
     this.trainingStats = { hits: 0, destroyed: 0, bestDmg: 0 };
     this.trainingChecklist = {
@@ -59,6 +91,8 @@ class SynapseGame {
     this.drillTimer = 0;
     this.drillAngle = 0;
     this.pendingStrikes = [];
+    this.pendingFlames = [];
+    this.homingTarget = null;
     this.lastTickSec = -1;
     this.lastPlayerShot = null;
 
@@ -84,7 +118,6 @@ class SynapseGame {
     this.mouseScreen = null;
     this.mouseWorld = null;
 
-    // Multi-pointer tracking for silky drag-pan & pinch-zoom on both desktop and phones!
     this.activePointers = new Map();
     this.isPanning = false;
     this.panStart = null;
@@ -118,12 +151,8 @@ class SynapseGame {
   }
 
   getGravity() {
-    const base =
-      this.settings.gravityMode === 'low'
-        ? 390
-        : this.settings.gravityMode === 'high'
-          ? 760
-          : 560;
+    const mode = this.isOnline && this.onlineRoom?.settings ? this.onlineRoom.settings.gravityMode : this.settings.gravityMode;
+    const base = mode === 'low' ? 390 : mode === 'high' ? 760 : 560;
     return base * this.activeBioEvent.gravMult;
   }
 
@@ -131,9 +160,70 @@ class SynapseGame {
     return this.activeNeuron;
   }
 
+  isLocalHumanTurn() {
+    const n = this.activeNeuron;
+    if (!n || !n.alive || n.dying) return false;
+    const team = this.teams[n.teamIndex];
+    if (!team || team.isBot) return false;
+    if (this.isOnline) {
+      return Boolean(this.localUid && team.ownerUid === this.localUid);
+    }
+    return true;
+  }
+
+  isLocalControllerForActive() {
+    const n = this.activeNeuron;
+    if (!n) return false;
+    const team = this.teams[n.teamIndex];
+    if (!team) return false;
+    if (!this.isOnline) return !team.isBot;
+    return team.isBot ? this.isOnlineHost : team.ownerUid === this.localUid;
+  }
+
+  _activeSetting(key) {
+    if (this.isOnline && this.onlineRoom?.settings && this.onlineRoom.settings[key] !== undefined) {
+      return this.onlineRoom.settings[key];
+    }
+    return this.settings[key];
+  }
+
+  _resetTurnTelemetry() {
+    this.turnStartPos = this.activeNeuron
+      ? { x: Math.round(this.activeNeuron.x), y: Math.round(this.activeNeuron.y) }
+      : null;
+    this.turnDamage = 0;
+    this.turnKills = 0;
+    this.turnPortalUsed = false;
+    this.turnWeaponUsed = null;
+    this.turnAimUsed = this.activeNeuron ? this.activeNeuron.aimAngle : -0.5;
+    this.turnPowerUsed = 0;
+    this.turnTargetUsed = null;
+    this.turnOverdriveUsed = false;
+    this.turnActionSent = false;
+  }
+
+  recordTurnDamage(dmg, attacker) {
+    if (!attacker || attacker.isTargetDummy) return;
+    const team = this.teams[attacker.teamIndex];
+    if (!team) return;
+    this.turnDamage += Math.round(dmg);
+    if (!this.isOnline && !this.isTraining && !team.isBot) {
+      this.soloStats.damage += Math.round(dmg);
+    }
+  }
+
+  recordTurnKill(attacker) {
+    if (!attacker || attacker.isTargetDummy) return;
+    this.turnKills += 1;
+  }
+
+  recordTurnPortal() {
+    this.turnPortalUsed = true;
+  }
+
   _spawnPortals(customSpots = null) {
     this.portals = [];
-    if (!this.settings.synapseFeatures && !this.isTraining) return;
+    if (!this._activeSetting('synapseFeatures') && !this.isTraining) return;
     let pAx, pAy, pBx, pBy;
     if (customSpots) {
       ({ pAx, pAy, pBx, pBy } = customSpots);
@@ -152,10 +242,14 @@ class SynapseGame {
 
   // ==================== TRAINING MODE ====================
   startTrainingMode() {
+    this._leaveOnlineIfNeeded();
+    setActiveRng(Math.random);
     this.inLobby = false;
     this.paused = false;
     this.running = true;
     this.isTraining = true;
+    this.isOnline = false;
+    this.onlineRoom = null;
     this.turnNumber = 1;
     this.matchTime = 0;
     this.suddenDeath = false;
@@ -164,6 +258,8 @@ class SynapseGame {
     this.overdriveArmed = false;
     this.drillTimer = 0;
     this.pendingStrikes = [];
+    this.pendingFlames = [];
+    this.homingTarget = null;
     this.killFeed = [];
     this.lastPlayerShot = null;
 
@@ -178,6 +274,7 @@ class SynapseGame {
 
     this.projectiles = [];
     this.mines = [];
+    this.sheeps = [];
     this.crates = [];
     this.gravestones = [];
     this.particles.clear();
@@ -200,6 +297,7 @@ class SynapseGame {
         core: pPreset.core,
         dark: pPreset.dark,
         crest: pPreset.crest,
+        side: 'player',
         isBot: false,
         ammo: infiniteAmmo,
         charge: 100,
@@ -214,6 +312,7 @@ class SynapseGame {
         core: tPreset.core,
         dark: tPreset.dark,
         crest: tPreset.crest,
+        side: 'targets',
         isBot: true,
         ammo: {},
         charge: 0,
@@ -257,7 +356,7 @@ class SynapseGame {
     this.camera.targetZoom = this.renderer.viewW < 700 ? 0.62 : 0.85;
     this.camera.zoom = this.camera.targetZoom;
 
-    this.addKillFeed('🎯 Полигон: тащите экран для обзора карты, прицел ▲/▼ (или W/S), Пробел — огонь!');
+    this.addKillFeed('🎯 Полигон (∞): все 17 видов оружия открыты! Тащите карту для обзора.');
     this._hideLobbyUI();
     this.syncHud();
   }
@@ -303,6 +402,9 @@ class SynapseGame {
     this.terrain.generate('training', this.theme);
     this.projectiles = [];
     this.mines = [];
+    this.sheeps = [];
+    this.pendingFlames = [];
+    this.homingTarget = null;
     this.crates = [];
     this.particles.clear();
     const p = this.neurons.find((n) => !n.isTargetDummy);
@@ -384,12 +486,32 @@ class SynapseGame {
     }
   }
 
-  // ==================== STANDARD BATTLE MATCH ====================
+  // ==================== STANDARD SOLO / HOTSEAT MATCH ====================
   startNewMatch() {
+    this._leaveOnlineIfNeeded();
+    this.matchSeed = Math.floor(Math.random() * 2147480000) + 1000;
+    const rng = createRng(this.matchSeed);
+    setActiveRng(rng);
+    this.soloSessionId = null;
+
+    if (this.settings.mode === 'bots' && window.CloudSync?.getUser()) {
+      window.CloudSync.startSoloSession({
+        mapType: this.settings.mapType,
+        mapSeed: this.matchSeed,
+        botDifficulty: this.settings.botDifficulty,
+      })
+        .then((res) => {
+          if (res?.sessionId) this.soloSessionId = res.sessionId;
+        })
+        .catch(() => {});
+    }
+
     this.inLobby = false;
     this.paused = false;
     this.running = true;
     this.isTraining = false;
+    this.isOnline = false;
+    this.onlineRoom = null;
     this.turnNumber = 0;
     this.matchTime = 0;
     this.suddenDeath = false;
@@ -398,16 +520,20 @@ class SynapseGame {
     this.overdriveArmed = false;
     this.drillTimer = 0;
     this.pendingStrikes = [];
+    this.pendingFlames = [];
+    this.homingTarget = null;
     this.killFeed = [];
     this.lastPlayerShot = null;
+    this.soloStats = { damage: 0, shots: 0, hits: 0, weaponCounts: {}, turnSummary: [] };
 
     this.projectiles = [];
     this.mines = [];
+    this.sheeps = [];
     this.crates = [];
     this.gravestones = [];
     this.particles.clear();
 
-    this.terrain.generate(this.settings.mapType, this.theme);
+    this.terrain.generate(this.settings.mapType, this.theme, rng);
 
     this.teams = [];
     const pIdx = clamp(this.settings.playerTeamIndex || 0, 0, TEAM_PRESETS.length - 1);
@@ -437,6 +563,7 @@ class SynapseGame {
         core: preset.core,
         dark: preset.dark,
         crest: preset.crest,
+        side: `team_${i}`,
         isBot,
         ammo,
         charge: 0,
@@ -446,8 +573,7 @@ class SynapseGame {
     }
 
     const perTeam = clamp(this.settings.neuronsPerTeam || 4, 2, 6);
-    const totalNeurons = totalTeams * perTeam;
-    const spawns = this.terrain.findSpawnPoints(totalNeurons, this.waterLevel);
+    const spawns = this.terrain.findSpawnPoints(totalTeams * perTeam, this.waterLevel, rng);
     this.neurons = [];
     let spIdx = 0;
     for (let nIdx = 0; nIdx < perTeam; nIdx++) {
@@ -472,7 +598,7 @@ class SynapseGame {
 
     this.synapseNodes = [];
     if (this.settings.synapseFeatures) {
-      const nodePts = this.terrain.findSynapseNodePoints(5, this.waterLevel);
+      const nodePts = this.terrain.findSynapseNodePoints(5, this.waterLevel, rng);
       for (const pt of nodePts) this.synapseNodes.push(new SynapseNode(pt.x, pt.y));
     }
     this._spawnPortals();
@@ -483,14 +609,286 @@ class SynapseGame {
     this.camera.zoom = this.camera.targetZoom;
 
     this.currentTeamIdx = -1;
-    this.addKillFeed('🧠 Тащите карту для обзора врагов! Ходьба: ◀▶ / A-D, Прицел: ▲▼ / W-S.');
+    this.addKillFeed('🧠 Тащите карту для обзора врагов! 17 видов оружия в Арсенале.');
     this._hideLobbyUI();
     this.nextTurn();
   }
 
+  // ==================== ONLINE MULTIPLAYER (PvP & CO-OP) ====================
+  startOnlineMatch(room) {
+    if (!room || !room.roomId || !window.CloudSync) return;
+    const me = window.CloudSync.getUser();
+    this.localUid = me ? me.uid : null;
+    this.isOnline = true;
+    this.isTraining = false;
+    this.onlineRoom = room;
+    this.isOnlineHost = room.hostUid === this.localUid;
+    this.matchSeed = Number(room.mapSeed) || 1337;
+    this.onlineTurnSeq = Number(room.turnSeq) || 0;
+    this.appliedTurnSeqs = new Set();
+    this.pendingRemoteTurn = null;
+    this.onlineSettleSent = false;
+    this.onlineConfirmSent = false;
+    this._finishingTurn = false;
+    this._actionPromise = null;
+    this.pendingSecondShotAngle = null;
+
+    const rng = createRng(this.matchSeed);
+    setActiveRng(rng);
+
+    const rs = room.settings || this.settings;
+    this.inLobby = false;
+    this.paused = false;
+    this.running = true;
+    this.turnNumber = 0;
+    this.matchTime = 0;
+    this.suddenDeath = false;
+    this.waterLevel = WORLD_HEIGHT - 58;
+    this.activeBioEvent = BIO_EVENTS[0];
+    this.overdriveArmed = false;
+    this.drillTimer = 0;
+    this.pendingStrikes = [];
+    this.pendingFlames = [];
+    this.homingTarget = null;
+    this.killFeed = [];
+    this.lastPlayerShot = null;
+
+    this.projectiles = [];
+    this.mines = [];
+    this.sheeps = [];
+    this.crates = [];
+    this.gravestones = [];
+    this.particles.clear();
+
+    this.terrain.generate(rs.mapType || 'cortex', this.theme, rng);
+
+    // Map seats deterministically to teams
+    this.teams = (room.seats || []).map((seat, idx) => {
+      const preset = TEAM_PRESETS[clamp(seat.teamIndex || idx, 0, 3)];
+      const ammo = {};
+      for (const w of WEAPONS) ammo[w.id] = w.ammo;
+      return {
+        index: idx,
+        seatTeamIndex: seat.teamIndex,
+        ownerUid: seat.uid,
+        name: seat.teamName || seat.displayName || preset.name,
+        color: preset.color,
+        glow: preset.glow,
+        core: preset.core,
+        dark: preset.dark,
+        crest: preset.crest,
+        side: seat.side || (room.mode === 'coop' ? (seat.isBot ? 'coop_bots' : 'coop_players') : `team_${seat.teamIndex}`),
+        isBot: !!seat.isBot,
+        ammo,
+        charge: 0,
+        nextNeuronCursor: 0,
+        presetNames: preset.names,
+      };
+    });
+
+    const perTeam = clamp(rs.neuronsPerTeam || 3, 2, 6);
+    const spawns = this.terrain.findSpawnPoints(this.teams.length * perTeam, this.waterLevel, rng);
+    this.neurons = [];
+    let spIdx = 0;
+    for (let nIdx = 0; nIdx < perTeam; nIdx++) {
+      for (let tIdx = 0; tIdx < this.teams.length; tIdx++) {
+        const team = this.teams[tIdx];
+        const sp = spawns[spIdx % spawns.length];
+        spIdx++;
+        this.neurons.push(
+          new Neuron({
+            id: `on_${tIdx}_${nIdx}`,
+            name: team.presetNames[nIdx % team.presetNames.length],
+            teamIndex: tIdx,
+            team,
+            x: sp.x,
+            y: sp.y,
+            hp: rs.startingHp || 100,
+            role: NEURON_ROLES[nIdx % NEURON_ROLES.length],
+          })
+        );
+      }
+    }
+
+    this.synapseNodes = [];
+    if (rs.synapseFeatures !== false) {
+      const nodePts = this.terrain.findSynapseNodePoints(5, this.waterLevel, rng);
+      for (const pt of nodePts) this.synapseNodes.push(new SynapseNode(pt.x, pt.y));
+    }
+    this._spawnPortals();
+
+    this.camera.x = WORLD_WIDTH * 0.5;
+    this.camera.y = WORLD_HEIGHT * 0.5;
+    this.camera.targetZoom = this.renderer.viewW < 700 ? 0.65 : 0.9;
+    this.camera.zoom = this.camera.targetZoom;
+
+    this.currentTeamIdx = -1;
+    const modeLabel = room.mode === 'coop' ? 'Кооператив vs Боты' : 'PvP Онлайн';
+    this.addKillFeed(`🌐 ${modeLabel} · Комната ${room.code}`);
+    this._hideLobbyUI();
+    this.nextTurn();
+  }
+
+  onOnlineRoomUpdate(room) {
+    if (!this.isOnline || !room || room.roomId !== this.onlineRoom?.roomId) return;
+    this.onlineRoom = room;
+    this.isOnlineHost = room.hostUid === this.localUid;
+
+    if (room.status === 'completed' && this.phase !== 'game_over') {
+      if (room.lastSnapshot) this._reconcileSnapshot(room.lastSnapshot);
+      const winnerTeam =
+        room.winnerTeamIndex >= 0
+          ? this.teams.find((t) => t.seatTeamIndex === room.winnerTeamIndex) || null
+          : null;
+      this.phase = 'game_over';
+      this.audio.playVictory();
+      if (window.uiHooks) {
+        window.uiHooks.showVictory(winnerTeam, this.teams, this.neurons, this.turnNumber, {
+          isOnline: true,
+          mode: room.mode,
+          winnerSide: room.winnerSide,
+        });
+      }
+      return;
+    }
+
+    // Two-party outcome confirmation: opponent confirms pendingOutcome so server finalizes match & XP
+    if (
+      room.pendingOutcome &&
+      room.pendingOutcome.proposedByUid !== this.localUid &&
+      !this.onlineConfirmSent &&
+      window.CloudSync
+    ) {
+      this.onlineConfirmSent = true;
+      window.CloudSync.settleTurn(room.roomId, {
+        confirmOutcome: true,
+        expectedTurnSeq: room.turnSeq,
+        winnerSide: room.pendingOutcome.winnerSide,
+      }).catch((err) => {
+        this.onlineConfirmSent = false;
+        console.warn('[Online confirm error]', err.message);
+      });
+      return;
+    }
+
+    // Only reconcile snapshot when peacefully waiting in aiming phase (never mid-flight!)
+    if (room.lastSnapshot && this.phase === 'aiming' && this.waitingRemoteTurn) {
+      this._reconcileSnapshot(room.lastSnapshot);
+    }
+  }
+
+  onOnlineTurnDoc(turnDoc) {
+    if (!this.isOnline || !turnDoc || this.appliedTurnSeqs.has(turnDoc.turnSeq)) return;
+    this.appliedTurnSeqs.add(turnDoc.turnSeq);
+    this.onlineTurnSeq = Math.max(this.onlineTurnSeq, turnDoc.turnSeq);
+
+    // Ignore echoes of our own executed action
+    const team = this.teams[this.currentTeamIdx];
+    const isMine = team && (team.isBot ? this.isOnlineHost : team.ownerUid === this.localUid);
+    if (isMine && this.turnActionSent) return;
+
+    this.applyRemoteTurn(turnDoc);
+  }
+
+  applyRemoteTurn(turnDoc) {
+    const active = this.activeNeuron;
+    if (!active) return;
+
+    if (turnDoc.neuronId) {
+      const targetN = this.neurons.find((n) => n.id === turnDoc.neuronId && n.alive);
+      if (targetN) this.activeNeuron = targetN;
+    }
+    const n = this.activeNeuron;
+    if (turnDoc.startPos && Math.hypot(turnDoc.startPos.x - n.x, turnDoc.startPos.y - n.y) > 8) {
+      n.x = clamp(turnDoc.startPos.x, 24, WORLD_WIDTH - 24);
+      n.y = clamp(turnDoc.startPos.y, 24, this.waterLevel - 16);
+      n.vx = 0;
+      n.vy = 0;
+    }
+
+    this.waitingRemoteTurn = false;
+    this.turnActionSent = true;
+
+    if (turnDoc.weaponId === 'timeout') {
+      this.addKillFeed(`⏱ ${n.name} пропустил ход (время вышло).`);
+      this.phase = 'resolving';
+      this.resolveGrace = 0.5;
+      this.resolveElapsed = 0;
+      return;
+    }
+
+    if (turnDoc.overdrive) {
+      this.overdriveArmed = true;
+    }
+    this.grenadeFuse = clamp(Number(turnDoc.fuse) || 3, 1, 5);
+    this.selectWeapon(turnDoc.weaponId, true);
+
+    const w = WEAPON_BY_ID[turnDoc.weaponId];
+    if (!w) return;
+
+    // For shotgun with 2 shots, fire shot 1 at extraShotAngle and queue shot 2 at aimAngle
+    if (w.id === 'shotgun' && typeof turnDoc.extraShotAngle === 'number' && Number.isFinite(turnDoc.extraShotAngle)) {
+      n.aimAngle = turnDoc.extraShotAngle;
+      n.facing = Math.cos(n.aimAngle) >= 0 ? 1 : -1;
+      this.pendingSecondShotAngle = Number(turnDoc.aimAngle) || turnDoc.extraShotAngle;
+      this.fireCurrentWeapon(1.0, true);
+      return;
+    }
+
+    n.aimAngle = Number(turnDoc.aimAngle) || n.aimAngle;
+    n.facing = Math.cos(n.aimAngle) >= 0 ? 1 : -1;
+
+    if (w.category === 'target' || w.category === 'teleport' || w.category === 'girder') {
+      if (turnDoc.targetPos) {
+        this.fireTargetWeapon(turnDoc.targetPos.x, turnDoc.targetPos.y, true);
+      }
+    } else if (w.category === 'homing') {
+      this.homingTarget = turnDoc.targetPos || null;
+      this.fireCurrentWeapon(clamp(Number(turnDoc.power) || 0.6, 0.1, 1.0), true);
+    } else {
+      this.fireCurrentWeapon(clamp(Number(turnDoc.power) || 0.6, 0.1, 1.0), true);
+    }
+  }
+
+  _reconcileSnapshot(snap) {
+    if (!snap || !Array.isArray(snap.neurons)) return;
+    for (const sn of snap.neurons) {
+      const local = this.neurons.find((n) => n.id === sn.id);
+      if (!local) continue;
+      local.hp = sn.hp;
+      local.alive = sn.alive;
+      local.dying = false;
+      if (local.alive) {
+        local.x = sn.x;
+        local.y = sn.y;
+        local.vx = 0;
+        local.vy = 0;
+      }
+    }
+    if (Number.isFinite(snap.waterLevel)) this.waterLevel = snap.waterLevel;
+    if (Number.isFinite(snap.wind)) this.wind = snap.wind;
+  }
+
+  _leaveOnlineIfNeeded() {
+    if (this.isOnline && this.onlineRoom?.roomId && window.CloudSync) {
+      window.CloudSync.unsubscribeRoom();
+    }
+    this.isOnline = false;
+    this.onlineRoom = null;
+    this.waitingRemoteTurn = false;
+  }
+
   returnToLobby() {
+    if (this.isOnline && this.onlineRoom?.roomId && window.CloudSync) {
+      window.CloudSync.unsubscribeRoom();
+      if (this.onlineRoom.status === 'waiting') {
+        window.CloudSync.leaveRoom(this.onlineRoom.roomId).catch(() => {});
+      }
+    }
     this.inLobby = true;
     this.isTraining = false;
+    this.isOnline = false;
+    this.onlineRoom = null;
     this.paused = false;
     this.phase = 'lobby';
     this.audio.stopCharge();
@@ -506,8 +904,13 @@ class SynapseGame {
     this.chargePower = 0;
     this.overdriveArmed = false;
     this.drillTimer = 0;
+    this.pendingFlames = [];
+    this.pendingSecondShotAngle = null;
     this.lastTickSec = -1;
     this.camera.manualPan = false;
+    this.onlineSettleSent = false;
+    this._finishingTurn = false;
+    this._actionPromise = null;
 
     if (this.isTraining) {
       let player = this.neurons.find((n) => !n.isTargetDummy);
@@ -528,7 +931,7 @@ class SynapseGame {
         this.addKillFeed('✨ Тренировочный нейрон возрождён на старте.');
       }
       this.activeNeuron = player;
-      this.shotsLeftThisTurn = WEAPON_BY_ID[this.selectedWeaponId].shotsPerTurn || 1;
+      this.shotsLeftThisTurn = WEAPON_BY_ID[this.selectedWeaponId]?.shotsPerTurn || 1;
       this.phase = 'aiming';
       this.turnTimer = 999;
       this.focusOn(player.x, player.y);
@@ -536,11 +939,20 @@ class SynapseGame {
       return;
     }
 
+    // Check alliance side win condition (supports Co-op alliances!)
+    const aliveSides = new Set(
+      this.neurons.filter((n) => n.alive && !n.dying).map((n) => n.side)
+    );
     const aliveTeamIndices = new Set(
       this.neurons.filter((n) => n.alive && !n.dying).map((n) => n.teamIndex)
     );
-    if (aliveTeamIndices.size <= 1) {
-      this._triggerGameOver([...aliveTeamIndices][0]);
+    if (aliveSides.size <= 1) {
+      const winSide = [...aliveSides][0] || 'draw';
+      const winTeamIdx = [...aliveTeamIndices][0];
+      if (this.isOnline && this.isLocalControllerForActive() && this.onlineTurnSeq > 0) {
+        this._sendOnlineSettle(winTeamIdx ?? 0, true, winSide);
+      }
+      this._triggerGameOver(winTeamIdx, winSide);
       return;
     }
 
@@ -552,8 +964,8 @@ class SynapseGame {
       this.addKillFeed('🌊 Внезапная смерть: уровень ликвора поднялся!');
     }
 
-    if (this.settings.synapseFeatures && this.turnNumber > 1 && this.turnNumber % 3 === 1) {
-      const nextEv = BIO_EVENTS[Math.floor(Math.random() * BIO_EVENTS.length)];
+    if (this._activeSetting('synapseFeatures') && this.turnNumber > 1 && this.turnNumber % 3 === 1) {
+      const nextEv = BIO_EVENTS[Math.floor(nextRand() * BIO_EVENTS.length)];
       this.activeBioEvent = nextEv;
       if (nextEv.id !== 'calm') {
         this.addKillFeed(`🧬 Био-событие: ${nextEv.name} — ${nextEv.desc}`);
@@ -562,13 +974,9 @@ class SynapseGame {
 
     this._rollWind();
 
-    const crateChance =
-      this.settings.crateFrequency === 'frequent'
-        ? 0.58
-        : this.settings.crateFrequency === 'normal'
-          ? 0.34
-          : 0;
-    if (this.turnNumber > 1 && this.crates.length < 3 && Math.random() < crateChance) {
+    const crateFreq = this._activeSetting('crateFrequency');
+    const crateChance = crateFreq === 'frequent' ? 0.58 : crateFreq === 'normal' ? 0.34 : 0;
+    if (this.turnNumber > 1 && this.crates.length < 3 && nextRand() < crateChance) {
       this._spawnCrate();
     }
 
@@ -593,30 +1001,170 @@ class SynapseGame {
     }
     this.shotsLeftThisTurn = WEAPON_BY_ID[this.selectedWeaponId].shotsPerTurn || 1;
 
-    this.turnTimer = this.settings.turnTime || 35;
+    const tt = Number(this._activeSetting('turnTime'));
+    this.turnTimer = tt === 0 ? 0 : tt || 35;
     this.phase = 'aiming';
+    this.homingTarget = null;
+    this._resetTurnTelemetry();
     this.focusOn(this.activeNeuron.x, this.activeNeuron.y);
 
-    if (team.isBot) this.botAI.startTurn(this.activeNeuron, this);
-    else this.botAI.reset();
+    if (this.isOnline) {
+      const isCtrl = this.isLocalControllerForActive();
+      this.waitingRemoteTurn = !isCtrl;
+      if (team.isBot && this.isOnlineHost) {
+        this.botAI.startTurn(this.activeNeuron, this);
+      } else {
+        this.botAI.reset();
+      }
+    } else {
+      this.waitingRemoteTurn = false;
+      if (team.isBot) this.botAI.startTurn(this.activeNeuron, this);
+      else this.botAI.reset();
+    }
 
     if (window.uiHooks) window.uiHooks.announceTurn(team, this.activeNeuron);
     this.syncHud();
   }
 
+  _submitOnlineActionNow(weaponId, power, targetPos = null) {
+    if (!this.isOnline || this.turnActionSent || !this.onlineRoom || !window.CloudSync) {
+      return Promise.resolve();
+    }
+    const active = this.activeNeuron;
+    if (!active) return Promise.resolve();
+    this.turnActionSent = true;
+    const expected = this.onlineTurnSeq;
+    return window.CloudSync.submitTurnAction(this.onlineRoom.roomId, {
+      expectedTurnSeq: expected,
+      turnNumber: this.turnNumber,
+      neuronId: active.id,
+      startPos: this.turnStartPos,
+      weaponId,
+      aimAngle: active.aimAngle,
+      extraShotAngle: weaponId === 'shotgun' ? this.turnExtraShotAngle : null,
+      power: Number.isFinite(power) ? power : 0.5,
+      fuse: this.grenadeFuse,
+      targetPos,
+      overdrive: this.turnOverdriveUsed,
+      portalUsed: this.turnPortalUsed,
+    })
+      .then((res) => {
+        if (res?.turnSeq) {
+          this.onlineTurnSeq = Math.max(this.onlineTurnSeq, res.turnSeq);
+          this.appliedTurnSeqs.add(res.turnSeq);
+        }
+      })
+      .catch((err) => {
+        console.warn('[Online action submit error]', err.message);
+      });
+  }
+
+  async _finishOnlineTurn() {
+    if (this._finishingTurn) return;
+    this._finishingTurn = true;
+    try {
+      if (!this.turnActionSent) {
+        this._actionPromise = this._submitOnlineActionNow(
+          this.turnWeaponUsed || 'timeout',
+          this.turnPowerUsed,
+          this.turnTargetUsed
+        );
+      }
+      if (this._actionPromise) {
+        await this._actionPromise;
+      }
+      const aliveTeamSet = new Set(this.neurons.filter((n) => n.alive && !n.dying).map((n) => n.teamIndex));
+      let nextIdx = this.currentTeamIdx;
+      for (let step = 1; step <= this.teams.length; step++) {
+        const cand = (this.currentTeamIdx + step) % this.teams.length;
+        if (aliveTeamSet.has(cand)) {
+          nextIdx = cand;
+          break;
+        }
+      }
+      const aliveSides = new Set(this.neurons.filter((n) => n.alive && !n.dying).map((n) => n.side));
+      const ended = aliveSides.size <= 1;
+      await this._sendOnlineSettle(nextIdx, ended, ended ? ([...aliveSides][0] || 'draw') : '');
+      if (!ended) {
+        this.nextTurn();
+      } else {
+        const winSide = [...aliveSides][0] || 'draw';
+        const winTeamIdx = [...aliveTeamSet][0];
+        this._triggerGameOver(winTeamIdx, winSide);
+      }
+    } finally {
+      this._finishingTurn = false;
+    }
+  }
+
+  _sendOnlineSettle(nextTeamIdx, matchEnded = false, winnerSide = '') {
+    if (!this.isOnline || this.onlineSettleSent || !this.onlineRoom || !window.CloudSync) {
+      return Promise.resolve();
+    }
+    this.onlineSettleSent = true;
+    const nextTeam = this.teams[nextTeamIdx];
+    const payload = {
+      expectedTurnSeq: this.onlineTurnSeq,
+      neurons: this.neurons.map((n) => ({
+        id: n.id,
+        x: Math.round(n.x),
+        y: Math.round(n.y),
+        hp: Math.round(n.hp),
+        alive: !!n.alive,
+      })),
+      waterLevel: Math.round(this.waterLevel),
+      wind: Math.round(this.wind),
+      nextTeamIndex: nextTeam?.seatTeamIndex ?? nextTeamIdx ?? 0,
+      turnNumber: this.turnNumber,
+      matchEnded,
+      winnerSide: matchEnded ? winnerSide : '',
+    };
+    return window.CloudSync.settleTurn(this.onlineRoom.roomId, payload).catch((err) => {
+      console.warn('[Online settle error]', err.message);
+    });
+  }
+
+  _submitTurnTelemetryIfNeeded(weaponId, power, targetPos = null) {
+    if (this.isTraining) return Promise.resolve();
+    const active = this.activeNeuron;
+    if (!active) return Promise.resolve();
+    const team = this.teams[active.teamIndex];
+
+    if (!this.isOnline && !team.isBot) {
+      this.soloStats.shots++;
+      if (this.turnDamage > 0) this.soloStats.hits++;
+      this.soloStats.weaponCounts[weaponId] = (this.soloStats.weaponCounts[weaponId] || 0) + 1;
+      this.soloStats.turnSummary.push({
+        s: this.turnNumber,
+        t: active.teamIndex,
+        w: weaponId,
+        d: this.turnDamage,
+        k: this.turnKills,
+        p: this.turnPortalUsed ? 1 : 0,
+      });
+      return Promise.resolve();
+    }
+
+    if (this.isOnline && this.isLocalControllerForActive() && !this.turnActionSent) {
+      return this._submitOnlineActionNow(weaponId, power, targetPos);
+    }
+    return Promise.resolve();
+  }
+
   _rollWind() {
-    if (this.settings.windMode === 'none') {
+    const mode = this._activeSetting('windMode');
+    if (mode === 'none') {
       this.wind = 0;
       return;
     }
-    const maxW = this.settings.windMode === 'storm' ? 185 : 95;
+    const maxW = mode === 'storm' ? 185 : 95;
     this.wind = randRange(-maxW, maxW) * this.activeBioEvent.windMult;
   }
 
   _spawnCrate() {
     const x = randRange(210, WORLD_WIDTH - 210);
     const y = this.terrain.isCavern ? 290 : 55;
-    const roll = Math.random();
+    const roll = nextRand();
     const kind = roll < 0.42 ? 'medkit' : roll < 0.78 ? 'weapon' : 'overdrive';
     this.crates.push(new NeuroCrate(x, y, kind));
     this.addKillFeed('📦 Сброшена Нейро-капсула!');
@@ -633,18 +1181,20 @@ class SynapseGame {
     }
     this.selectedWeaponId = weaponId;
     this.shotsLeftThisTurn = w.shotsPerTurn || 1;
+    if (weaponId !== 'homing') this.homingTarget = null;
     if (!silent) this.audio.playTick(false);
     this.syncHud();
   }
 
   activateOverdrive() {
-    if (!this.settings.synapseFeatures && !this.isTraining) return;
+    if (!this._activeSetting('synapseFeatures') && !this.isTraining) return;
     if (!this.activeNeuron || this.phase !== 'aiming') return;
     const team = this.teams[this.activeNeuron.teamIndex];
     if (team.charge < 100 || this.overdriveArmed) return;
 
     team.charge = this.isTraining ? 100 : 0;
     this.overdriveArmed = true;
+    this.turnOverdriveUsed = true;
     this.audio.playZap();
     this.particles.spawnBurst(this.activeNeuron.x, this.activeNeuron.y, '#fef08a', 24);
     this.particles.spawnCallout(this.activeNeuron.x, this.activeNeuron.y - 38, '⚡ ОВЕРДРАЙВ АКТИВЕН!', '#fef08a');
@@ -653,7 +1203,13 @@ class SynapseGame {
   }
 
   beginCharge() {
+    // Allow early detonation of Running Sheep!
+    if (this.sheeps.length > 0 && this.isLocalControllerForActive()) {
+      for (const sh of [...this.sheeps]) sh.detonate(this);
+      return;
+    }
     if (this.phase !== 'aiming' || !this.activeNeuron || this.activeNeuron.dying) return;
+    if (this.isOnline && !this.isLocalControllerForActive()) return;
     const w = WEAPON_BY_ID[this.selectedWeaponId];
     if (!w) return;
 
@@ -664,8 +1220,17 @@ class SynapseGame {
       this._toggleRope();
       return;
     }
-    if (w.category === 'target' || w.category === 'teleport') {
-      this.particles.spawnCallout(this.activeNeuron.x, this.activeNeuron.y - 38, '🎯 Нажмите точку на карте!', w.color);
+    if (w.category === 'target' || w.category === 'teleport' || w.category === 'girder') {
+      this.particles.spawnCallout(
+        this.activeNeuron.x,
+        this.activeNeuron.y - 38,
+        w.category === 'girder' ? '🧱 Тапните по карте для моста!' : '🎯 Нажмите точку на карте!',
+        w.color
+      );
+      return;
+    }
+    if (w.category === 'homing' && !this.homingTarget) {
+      this.particles.spawnCallout(this.activeNeuron.x, this.activeNeuron.y - 38, '🎯 Сначала тапните цель на карте!', w.color);
       return;
     }
     if (!w.chargeable) {
@@ -714,7 +1279,7 @@ class SynapseGame {
     }
   }
 
-  fireCurrentWeapon(power) {
+  fireCurrentWeapon(power, fromRemote = false) {
     const n = this.activeNeuron;
     if (!n || !n.alive || n.dying) return;
     const team = this.teams[n.teamIndex];
@@ -725,10 +1290,16 @@ class SynapseGame {
       this.lastPlayerShot = { angle: n.aimAngle, power };
     }
 
+    this.turnWeaponUsed = w.id;
+    this.turnAimUsed = n.aimAngle;
+    this.turnPowerUsed = power;
+    this.turnTargetUsed = this.homingTarget ? { ...this.homingTarget } : null;
+
     n.rope.active = false;
     const muzzleX = n.x + Math.cos(n.aimAngle) * 19;
     const muzzleY = n.y + Math.sin(n.aimAngle) * 19;
 
+    // --- 1. HITSCAN SHOTGUN (x2) ---
     if (w.category === 'hitscan') {
       this.audio.playShotgun();
       const maxRange = 640;
@@ -771,8 +1342,14 @@ class SynapseGame {
       this.shotsLeftThisTurn--;
       if (this.shotsLeftThisTurn <= 0) {
         this.overdriveArmed = false;
+        if (this.isOnline && !fromRemote && this.isLocalControllerForActive()) {
+          this._actionPromise = this._submitOnlineActionNow(w.id, 1.0, null);
+        }
         this._enterRetreat(this.isTraining ? 0 : w.retreatSec);
       } else {
+        if (!fromRemote) {
+          this.turnExtraShotAngle = n.aimAngle;
+        }
         this.phase = 'aiming';
         this.particles.spawnCallout(n.x, n.y - 36, 'ОСТАЛСЯ 1 ВЫСТРЕЛ', '#fde047');
       }
@@ -780,30 +1357,108 @@ class SynapseGame {
       return;
     }
 
-    if (w.category === 'mine') {
-      if (Number.isFinite(team.ammo[w.id])) team.ammo[w.id]--;
-      const mine = new BioMine(n.x + n.facing * 12, n.y + 4, n);
-      mine.vx = n.facing * 45;
-      mine.vy = -40;
-      this.mines.push(mine);
-      this.audio.playBounce(0.6);
+    // --- 2. MELEE BAT (knock into liquor!) ---
+    if (w.category === 'melee') {
+      n.batSwingTimer = 0.28;
+      this.audio.playBatSwing?.();
+      let struck = 0;
+      const hitX = n.x + Math.cos(n.aimAngle) * 32;
+      const hitY = n.y + Math.sin(n.aimAngle) * 32;
+      for (const other of this.neurons) {
+        if (!other.alive || other.dying || other === n) continue;
+        if (Math.hypot(other.x - hitX, other.y - hitY) < 48 || Math.hypot(other.x - n.x, other.y - n.y) < 52) {
+          const dmg = w.damage * (this.overdriveArmed ? 1.35 : 1) * this.activeBioEvent.dmgMult;
+          other.damage(dmg, this, n);
+          const ang = Math.atan2(other.y - n.y - 12, other.x - n.x || n.facing);
+          other.applyImpulse(Math.cos(ang) * w.knockback, Math.sin(ang) * w.knockback - 210, true);
+          this.particles.spawnBurst(other.x, other.y, '#fbbf24', 18, this.settings.particlesMult);
+          struck++;
+        }
+      }
+      this.particles.spawnCallout(hitX, hitY - 22, struck > 0 ? '💥 ХОУМРАН!' : '💨 Промах!', '#fbbf24');
+      this.overdriveArmed = false;
+      if (this.isOnline && !fromRemote && this.isLocalControllerForActive()) {
+        this._actionPromise = this._submitOnlineActionNow(w.id, 1.0, null);
+      }
       this._enterRetreat(this.isTraining ? 0 : w.retreatSec);
       this.syncHud();
       return;
     }
 
+    // --- 3. FLAMETHROWER (12 plasma droplets!) ---
+    if (w.category === 'flamethrower') {
+      if (Number.isFinite(team.ammo[w.id])) team.ammo[w.id]--;
+      this.pendingFlames = [];
+      for (let i = 0; i < 12; i++) {
+        this.pendingFlames.push({
+          delay: i * 0.055,
+          owner: n,
+          weapon: w,
+          angle: n.aimAngle + (nextRand() - 0.5) * 0.14,
+          speed: randRange(310, 440),
+          overdrive: this.overdriveArmed,
+        });
+      }
+      this.overdriveArmed = false;
+      if (this.isOnline && !fromRemote && this.isLocalControllerForActive()) {
+        this._actionPromise = this._submitOnlineActionNow(w.id, 1.0, null);
+      }
+      this.phase = 'firing';
+      this.syncHud();
+      return;
+    }
+
+    // --- 4. MINE / DYNAMITE ---
+    if (w.category === 'mine' || w.category === 'dynamite') {
+      if (Number.isFinite(team.ammo[w.id])) team.ammo[w.id]--;
+      const isDyn = w.category === 'dynamite';
+      const mine = new BioMine(n.x + n.facing * 12, n.y + 4, n, isDyn);
+      mine.vx = n.facing * (isDyn ? 28 : 45);
+      mine.vy = -40;
+      this.mines.push(mine);
+      this.audio.playBounce(0.6);
+      this.particles.spawnCallout(n.x, n.y - 34, isDyn ? '🧨 БЕГИ! (5 сек)' : '🚨 Мина установлена', w.color);
+      if (this.isOnline && !fromRemote && this.isLocalControllerForActive()) {
+        this._actionPromise = this._submitOnlineActionNow(w.id, 1.0, null);
+      }
+      this._enterRetreat(this.isTraining ? 0 : w.retreatSec);
+      this.syncHud();
+      return;
+    }
+
+    // --- 5. RUNNING SHEEP ---
+    if (w.category === 'sheep') {
+      if (Number.isFinite(team.ammo[w.id])) team.ammo[w.id]--;
+      const sheep = new RunningSheep(n.x + n.facing * 20, n.y - 4, n.facing, n, w, this.overdriveArmed);
+      this.sheeps.push(sheep);
+      this.overdriveArmed = false;
+      this.audio.playJump(false);
+      this.particles.spawnCallout(sheep.x, sheep.y - 28, '🐑 Бежит! (Пробел — бум)', w.color);
+      if (this.isOnline && !fromRemote && this.isLocalControllerForActive()) {
+        this._actionPromise = this._submitOnlineActionNow(w.id, 1.0, null);
+      }
+      this.phase = 'firing';
+      this.camera.manualPan = false;
+      this.syncHud();
+      return;
+    }
+
+    // --- 6. DRILL ---
     if (w.category === 'drill') {
       if (Number.isFinite(team.ammo[w.id])) team.ammo[w.id]--;
       this.drillTimer = 1.05;
       this.drillAngle = n.aimAngle;
+      if (this.isOnline && !fromRemote && this.isLocalControllerForActive()) {
+        this._actionPromise = this._submitOnlineActionNow(w.id, 1.0, null);
+      }
       this.phase = 'firing';
       this.audio.playLaunch(0.8);
       this.syncHud();
       return;
     }
 
+    // --- 7. BALLISTIC PROJECTILES (Bazooka, Homing, Grenade, Cluster, Banana, Supernova) ---
     if (Number.isFinite(team.ammo[w.id])) team.ammo[w.id]--;
-
     const speed = lerp(w.minSpeed, w.maxSpeed, power);
     const proj = new Projectile({
       type: w.id,
@@ -815,22 +1470,60 @@ class SynapseGame {
       weapon: w,
       fuse: this.grenadeFuse,
       overdrive: this.overdriveArmed,
+      targetPos: w.id === 'homing' ? this.homingTarget : null,
     });
     this.projectiles.push(proj);
     this.overdriveArmed = false;
     this.audio.playLaunch(power);
     this.particles.spawnBurst(muzzleX, muzzleY, w.color, 8, this.settings.particlesMult);
+    if (this.isOnline && !fromRemote && this.isLocalControllerForActive()) {
+      this._actionPromise = this._submitOnlineActionNow(w.id, power, this.turnTargetUsed);
+    }
     this.phase = 'firing';
     this.camera.manualPan = false;
     this.syncHud();
   }
 
-  fireTargetWeapon(wx, wy) {
+  fireTargetWeapon(wx, wy, fromRemote = false) {
     const n = this.activeNeuron;
     if (!n || this.phase !== 'aiming') return;
+    if (this.isOnline && !fromRemote && !this.isLocalControllerForActive()) return;
     const team = this.teams[n.teamIndex];
     const w = WEAPON_BY_ID[this.selectedWeaponId];
     if (!w || (team.ammo[w.id] || 0) <= 0) return;
+
+    // Homing beacon placement (does not fire yet!)
+    if (w.category === 'homing') {
+      this.homingTarget = { x: clamp(wx, 20, WORLD_WIDTH - 20), y: clamp(wy, 20, WORLD_HEIGHT - 20) };
+      this.audio.playTick(false);
+      this.particles.spawnCallout(wx, wy - 20, '🎯 Маяк установлен! Огонь!', w.color);
+      this.syncHud();
+      return;
+    }
+
+    // Myelin Bridge construction (free offline/training; consumes turn online for exact replay sync)
+    if (w.category === 'girder') {
+      if (Number.isFinite(team.ammo[w.id])) team.ammo[w.id]--;
+      this.terrain.buildGirder(wx, wy, n.aimAngle, 148, 18, this.theme);
+      this.audio.playBounce(0.75);
+      this.particles.spawnBurst(wx, wy, '#99f6e4', 18, this.settings.particlesMult);
+      this.particles.spawnCallout(wx, wy - 24, '🧱 Мост построен!', '#99f6e4');
+      if (this.isOnline) {
+        this.turnWeaponUsed = w.id;
+        this.turnTargetUsed = { x: Math.round(wx), y: Math.round(wy) };
+        if (!fromRemote && this.isLocalControllerForActive()) {
+          this._actionPromise = this._submitOnlineActionNow(w.id, 1.0, this.turnTargetUsed);
+        }
+        this.phase = 'resolving';
+        this.resolveGrace = 0.7;
+        this.resolveElapsed = 0;
+      }
+      this.syncHud();
+      return;
+    }
+
+    this.turnWeaponUsed = w.id;
+    this.turnTargetUsed = { x: Math.round(wx), y: Math.round(wy) };
 
     if (w.category === 'teleport') {
       if (wy >= this.waterLevel - 20 || this.terrain.isSolid(wx, wy) || this.terrain.isSolid(wx, wy + 8)) {
@@ -848,6 +1541,9 @@ class SynapseGame {
       this.particles.spawnBurst(n.x, n.y, '#67e8f9', 26);
       this.camera.manualPan = false;
       this.focusOn(n.x, n.y);
+      if (this.isOnline && !fromRemote && this.isLocalControllerForActive()) {
+        this._actionPromise = this._submitOnlineActionNow(w.id, 1.0, this.turnTargetUsed);
+      }
       this.phase = this.isTraining ? 'aiming' : 'resolving';
       this.resolveGrace = 0.85;
       this.resolveElapsed = 0;
@@ -873,6 +1569,9 @@ class SynapseGame {
         });
       }
       this.overdriveArmed = false;
+      if (this.isOnline && !fromRemote && this.isLocalControllerForActive()) {
+        this._actionPromise = this._submitOnlineActionNow(w.id, 1.0, this.turnTargetUsed);
+      }
       this.phase = 'firing';
       this.camera.manualPan = false;
       this.focusOn(wx, Math.max(200, wy - 100));
@@ -911,10 +1610,10 @@ class SynapseGame {
     const scale = clamp(radius / 56, 0.45, 2.2);
 
     this.terrain.carveCrater(x, y, radius, this.theme);
-    this.audio.playExplosion(scale);
+    if (!opts.quiet) this.audio.playExplosion(scale);
     this.particles.spawnExplosion(x, y, radius, color, this.theme, this.settings.particlesMult);
 
-    if (this.settings.shakeAndSlowmo) {
+    if (this.settings.shakeAndSlowmo && !opts.quiet) {
       this.camera.shakeMag = Math.max(this.camera.shakeMag, clamp(radius * 0.22, 4, 24));
       if (opts.isSupernova || opts.overdrive || (opts.directHit && maxDamage >= 40)) {
         this.hitStopTimer = 0.055;
@@ -932,18 +1631,18 @@ class SynapseGame {
       if (d < effR) {
         const falloff = clamp(1 - (d / effR) * 0.78, 0.18, 1);
         const dmg = maxDamage * falloff;
-        n.damage(dmg, this);
+        n.damage(dmg, this, owner);
 
         const ang = Math.atan2(n.y - y - 10, n.x - x);
         const kb = knockback * falloff;
         n.applyImpulse(Math.cos(ang) * kb, Math.sin(ang) * kb - kb * 0.35, true);
 
         hits++;
-        if (owner && n.teamIndex !== owner.teamIndex) totalEnemyDamage += dmg;
+        if (owner && n.side !== owner.side) totalEnemyDamage += dmg;
       }
     }
 
-    if ((this.settings.synapseFeatures || this.isTraining) && !opts.isDeathBlast) {
+    if ((this._activeSetting('synapseFeatures') || this.isTraining) && !opts.isDeathBlast) {
       for (const node of this.synapseNodes) {
         if (node.active && Math.hypot(node.x - x, node.y - y) < radius + 26) {
           node.trigger(this, owner);
@@ -966,7 +1665,7 @@ class SynapseGame {
     if (owner && totalEnemyDamage > 0) {
       const team = this.teams[owner.teamIndex];
       const resMult = owner.role && owner.role.id === 'resonator' ? 1.45 : 1.0;
-      if (this.settings.synapseFeatures || this.isTraining) {
+      if (this._activeSetting('synapseFeatures') || this.isTraining) {
         team.charge = Math.min(100, team.charge + Math.round(totalEnemyDamage * 0.65 * resMult));
       }
       if (hits >= 2) {
@@ -1002,11 +1701,54 @@ class SynapseGame {
     this.camera.targetY = clamp(y, 100, WORLD_HEIGHT - 100);
   }
 
-  _triggerGameOver(winnerTeamIndex) {
+  _triggerGameOver(winnerTeamIndex, winnerSide = '') {
     this.phase = 'game_over';
     this.audio.playVictory();
     const winner = winnerTeamIndex !== undefined ? this.teams[winnerTeamIndex] : null;
-    if (window.uiHooks) window.uiHooks.showVictory(winner, this.teams, this.neurons, this.turnNumber);
+    const isCoopWin = winnerSide === 'coop_players';
+    const isDraw = winnerSide === 'draw' || (!winner && !winnerSide);
+
+    // Record solo match XP & turn log when signed in and session token exists!
+    if (
+      !this.isOnline &&
+      !this.isTraining &&
+      this.settings.mode === 'bots' &&
+      this.soloSessionId &&
+      window.CloudSync?.getUser()
+    ) {
+      const playerWon = !!winner && winner.index === 0;
+      const sessId = this.soloSessionId;
+      this.soloSessionId = null;
+      window.CloudSync.recordSoloMatch({
+        sessionId: sessId,
+        won: playerWon,
+        isDraw,
+        mapType: this.settings.mapType,
+        mapSeed: this.matchSeed,
+        botDifficulty: this.settings.botDifficulty,
+        playerTeamName: this.teams[0]?.name || this.settings.playerTeamName,
+        turnsPlayed: this.turnNumber,
+        damageDealt: this.soloStats.damage,
+        shotsFired: this.soloStats.shots,
+        shotsHit: this.soloStats.hits,
+        weaponCounts: this.soloStats.weaponCounts,
+        turnSummary: this.soloStats.turnSummary,
+      })
+        .then((res) => {
+          if (res?.xpGain) {
+            this.addKillFeed(`⭐ Сохранено в профиль! +${res.xpGain} XP`);
+          }
+        })
+        .catch(() => {});
+    }
+
+    if (window.uiHooks) {
+      window.uiHooks.showVictory(winner, this.teams, this.neurons, this.turnNumber, {
+        isOnline: this.isOnline,
+        mode: this.isOnline ? this.onlineRoom?.mode : this.settings.mode,
+        winnerSide: winnerSide || (isCoopWin ? 'coop_players' : ''),
+      });
+    }
   }
 
   _step(dt) {
@@ -1023,13 +1765,10 @@ class SynapseGame {
       simDt = dt * 0.42;
     }
 
+    const sdSec = Number(this._activeSetting('suddenDeathSec'));
     if (this.phase !== 'game_over' && !this.isTraining) {
       this.matchTime += simDt;
-      if (
-        !this.suddenDeath &&
-        this.settings.suddenDeathSec > 0 &&
-        this.matchTime >= this.settings.suddenDeathSec
-      ) {
+      if (!this.suddenDeath && sdSec > 0 && this.matchTime >= sdSec) {
         this.suddenDeath = true;
         this.audio.playChoir();
         this.addKillFeed('🚨 ВНЕЗАПНАЯ СМЕРТЬ! Ликвор начинает стремительно подниматься!');
@@ -1037,6 +1776,7 @@ class SynapseGame {
       }
     }
 
+    // Staggered Air Strike missiles
     for (let i = this.pendingStrikes.length - 1; i >= 0; i--) {
       const st = this.pendingStrikes[i];
       st.delay -= simDt;
@@ -1055,6 +1795,31 @@ class SynapseGame {
         );
         this.audio.playLaunch(0.5);
         this.pendingStrikes.splice(i, 1);
+      }
+    }
+
+    // Staggered Flamethrower plasma droplets
+    for (let i = this.pendingFlames.length - 1; i >= 0; i--) {
+      const fl = this.pendingFlames[i];
+      fl.delay -= simDt;
+      if (fl.delay <= 0) {
+        const o = fl.owner;
+        if (o && o.alive) {
+          this.projectiles.push(
+            new Projectile({
+              type: 'flame',
+              x: o.x + Math.cos(fl.angle) * 18,
+              y: o.y + Math.sin(fl.angle) * 18,
+              vx: Math.cos(fl.angle) * fl.speed,
+              vy: Math.sin(fl.angle) * fl.speed - 35,
+              owner: o,
+              weapon: fl.weapon,
+              overdrive: fl.overdrive,
+            })
+          );
+          if (i % 3 === 0) this.audio.playFlame?.();
+        }
+        this.pendingFlames.splice(i, 1);
       }
     }
 
@@ -1092,10 +1857,10 @@ class SynapseGame {
     ) {
       const team = this.teams[active.teamIndex];
       if (team.isBot) {
-        if (this.phase === 'aiming' || this.phase === 'charging') {
+        if ((!this.isOnline || this.isOnlineHost) && (this.phase === 'aiming' || this.phase === 'charging')) {
           activeInput = this.botAI.update(simDt, active, this);
         }
-      } else {
+      } else if (!this.isOnline || team.ownerUid === this.localUid) {
         const fine = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
         activeInput = {
           left: this.keys.has('KeyA') || this.keys.has('ArrowLeft') || this.virtualInput.left,
@@ -1126,7 +1891,8 @@ class SynapseGame {
       }
     }
 
-    if (!this.isTraining) {
+    const unlimitedTurn = this.isTraining || Number(this._activeSetting('turnTime')) === 0;
+    if (!unlimitedTurn && !this.waitingRemoteTurn) {
       if (this.phase === 'aiming' || this.phase === 'charging') {
         this.turnTimer -= simDt;
         const ceilSec = Math.ceil(this.turnTimer);
@@ -1138,6 +1904,14 @@ class SynapseGame {
           this.turnTimer = 0;
           if (this.phase === 'charging') this.releaseCharge();
           else {
+            if (this.isOnline && this.isLocalControllerForActive() && !this.turnActionSent) {
+              this.turnWeaponUsed = this.turnWeaponUsed || 'timeout';
+              this._actionPromise = this._submitTurnTelemetryIfNeeded(
+                this.turnWeaponUsed,
+                this.turnPowerUsed,
+                this.turnTargetUsed
+              );
+            }
             this.phase = 'resolving';
             this.resolveGrace = 0.55;
             this.resolveElapsed = 0;
@@ -1151,12 +1925,31 @@ class SynapseGame {
           this.resolveElapsed = 0;
         }
       }
+    } else if (this.phase === 'retreat') {
+      this.retreatTimer -= simDt;
+      if (this.retreatTimer <= 0) {
+        this.phase = 'resolving';
+        this.resolveGrace = 0.6;
+        this.resolveElapsed = 0;
+      }
+    }
+
+    // Replay remote shotgun's second shot cleanly after the first shot settles back to aiming
+    if (this.pendingSecondShotAngle !== null && this.phase === 'aiming' && this.activeNeuron) {
+      this.activeNeuron.aimAngle = this.pendingSecondShotAngle;
+      this.activeNeuron.facing = Math.cos(this.pendingSecondShotAngle) >= 0 ? 1 : -1;
+      this.pendingSecondShotAngle = null;
+      this.fireCurrentWeapon(1.0, true);
     }
 
     for (const n of this.neurons) n.update(simDt, this, n === active ? activeInput : null);
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       this.projectiles[i].update(simDt, this);
       if (!this.projectiles[i].alive) this.projectiles.splice(i, 1);
+    }
+    for (let i = this.sheeps.length - 1; i >= 0; i--) {
+      this.sheeps[i].update(simDt, this);
+      if (!this.sheeps[i].alive) this.sheeps.splice(i, 1);
     }
     for (let i = this.mines.length - 1; i >= 0; i--) {
       this.mines[i].update(simDt, this);
@@ -1173,7 +1966,9 @@ class SynapseGame {
     if (
       this.phase === 'firing' &&
       this.projectiles.length === 0 &&
+      this.sheeps.length === 0 &&
       this.pendingStrikes.length === 0 &&
+      this.pendingFlames.length === 0 &&
       this.drillTimer <= 0
     ) {
       const w = WEAPON_BY_ID[this.selectedWeaponId];
@@ -1192,13 +1987,20 @@ class SynapseGame {
       const anyMoving = this.neurons.some((n) => !n.isSettled());
       const maxResolve = this.isTraining ? 1.8 : 4.2;
       if (
-        (this.projectiles.length === 0 && !anyActiveMine && !anyMoving) ||
-        (this.projectiles.length === 0 && !anyActiveMine && this.resolveElapsed >= maxResolve)
+        (this.projectiles.length === 0 && this.sheeps.length === 0 && !anyActiveMine && !anyMoving) ||
+        (this.projectiles.length === 0 && this.sheeps.length === 0 && !anyActiveMine && this.resolveElapsed >= maxResolve)
       ) {
         this.resolveGrace -= simDt;
         if (this.resolveGrace <= 0 || this.resolveElapsed >= maxResolve) {
           this.resolveElapsed = 0;
-          this.nextTurn();
+          if (this.isOnline && this.isLocalControllerForActive()) {
+            this._finishOnlineTurn();
+          } else {
+            if (this.turnWeaponUsed) {
+              this._submitTurnTelemetryIfNeeded(this.turnWeaponUsed, this.turnPowerUsed, this.turnTargetUsed);
+            }
+            this.nextTurn();
+          }
         }
       } else {
         this.resolveGrace = Math.max(this.resolveGrace, 0.3);
@@ -1225,7 +2027,9 @@ class SynapseGame {
     const cam = this.camera;
 
     if (!cam.manualPan) {
-      if (this.projectiles.length > 0) {
+      if (this.sheeps.length > 0) {
+        this.focusOn(this.sheeps[0].x, this.sheeps[0].y);
+      } else if (this.projectiles.length > 0) {
         const p = this.projectiles[0];
         this.focusOn(p.x, p.y);
       } else if (this.activeNeuron && this.activeNeuron.alive) {
@@ -1273,7 +2077,7 @@ class SynapseGame {
   triggerJump(backflip = false) {
     const n = this.activeNeuron;
     if (!n || !n.alive || n.dying || this.paused || this.inLobby) return;
-    if (this.teams[n.teamIndex].isBot) return;
+    if (!this.isLocalHumanTurn()) return;
     if (this.phase !== 'aiming' && this.phase !== 'retreat') return;
 
     this.camera.manualPan = false;
@@ -1338,7 +2142,7 @@ class SynapseGame {
         return;
       }
       if (e.code === 'KeyF') {
-        this.activateOverdrive();
+        if (this.isLocalHumanTurn()) this.activateOverdrive();
         return;
       }
       if (e.code === 'Enter' || e.code === 'KeyQ') {
@@ -1360,20 +2164,14 @@ class SynapseGame {
       }
 
       if (e.code === 'Space' && !e.repeat) {
-        const active = this.activeNeuron;
-        if (active && !this.teams[active.teamIndex].isBot) {
-          this.beginCharge();
-        }
+        this.beginCharge();
       }
     });
 
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
       if (e.code === 'Space' && this.phase === 'charging') {
-        const active = this.activeNeuron;
-        if (active && !this.teams[active.teamIndex].isBot) {
-          this.releaseCharge();
-        }
+        this.releaseCharge();
       }
     });
 
@@ -1387,8 +2185,6 @@ class SynapseGame {
       this.isPanning = false;
     });
 
-    // FREE CAMERA DRAG-PAN & PINCH-ZOOM ON CANVAS!
-    // Aiming stays cleanly on ▲/▼ and W/S so scouting enemies never ruins your aim!
     this.canvas.addEventListener('pointerdown', (e) => {
       if (this.inLobby || this.paused) return;
       if (document.activeElement && document.activeElement !== document.body) {
@@ -1401,7 +2197,6 @@ class SynapseGame {
 
       this.activePointers.set(e.pointerId, { sx, sy });
 
-      // Pinch zoom start (2 fingers on mobile/tablet!)
       if (this.activePointers.size === 2) {
         const pts = [...this.activePointers.values()];
         this.pinchStartDist = Math.hypot(pts[1].sx - pts[0].sx, pts[1].sy - pts[0].sy) || 1;
@@ -1410,7 +2205,6 @@ class SynapseGame {
         return;
       }
 
-      // Minimap click -> instant jump camera
       if (
         this.minimapRect &&
         sx >= this.minimapRect.x &&
@@ -1428,7 +2222,6 @@ class SynapseGame {
       this.mouseScreen = { sx, sy };
       this.mouseWorld = this.screenToWorld(sx, sy);
 
-      // Start free camera panning on ANY drag!
       this.isPanning = true;
       this.panStart = {
         sx,
@@ -1452,7 +2245,6 @@ class SynapseGame {
         this.activePointers.set(e.pointerId, { sx, sy });
       }
 
-      // 2-finger pinch zoom
       if (this.activePointers.size === 2) {
         const pts = [...this.activePointers.values()];
         const d = Math.hypot(pts[1].sx - pts[0].sx, pts[1].sy - pts[0].sy);
@@ -1480,14 +2272,14 @@ class SynapseGame {
         this.canvas.style.cursor = 'grab';
       }
 
-      // Clean tap (no drag) triggers map-targeted weapons (Air Strike / Teleport)!
-      if (wasTap && !this.inLobby && !this.paused) {
-        const active = this.activeNeuron;
-        if (active && !this.teams[active.teamIndex].isBot && this.phase === 'aiming') {
-          const w = WEAPON_BY_ID[this.selectedWeaponId];
-          if (w && (w.category === 'target' || w.category === 'teleport') && this.mouseWorld) {
-            this.fireTargetWeapon(this.mouseWorld.x, this.mouseWorld.y);
-          }
+      if (wasTap && !this.inLobby && !this.paused && this.isLocalHumanTurn() && this.phase === 'aiming') {
+        const w = WEAPON_BY_ID[this.selectedWeaponId];
+        if (
+          w &&
+          (w.category === 'target' || w.category === 'teleport' || w.category === 'girder' || w.category === 'homing') &&
+          this.mouseWorld
+        ) {
+          this.fireTargetWeapon(this.mouseWorld.x, this.mouseWorld.y);
         }
       }
       this.panStart = null;

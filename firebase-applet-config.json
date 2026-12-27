@@ -1,0 +1,11 @@
+{
+  "apiKey": "AIzaSyABCGvmzWnGSuVGoMIj9EfaKH-rZmoFm_c",
+  "appId": "1:265352751832:web:1221b2a2328146c6a345ad",
+  "authDomain": "tuned-complex-r4flp.firebaseapp.com",
+  "messagingSenderId": "265352751832",
+  "projectId": "tuned-complex-r4flp",
+  "projectNumber": "265352751832",
+  "storageBucket": "tuned-complex-r4flp.firebasestorage.app",
+  "version": "2",
+  "firestoreDatabaseId": "synapse-wars-db"
+}

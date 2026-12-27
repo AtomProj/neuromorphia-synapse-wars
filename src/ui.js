@@ -1,9 +1,17 @@
 // ============================================================================
-// NEUROMORPHIA: SYNAPSE WARS — UI Controller & Mobile-First Sheet Modals
+// NEUROMORPHIA: SYNAPSE WARS — UI Controller, Online Lobby & Profile Modals
 // ============================================================================
 
 function initUI(game) {
   const $ = (id) => document.getElementById(id);
+
+  function esc(val) {
+    return String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
 
   const lobbyScreen = $('lobby-screen');
   const gameHud = $('game-hud');
@@ -12,8 +20,10 @@ function initUI(game) {
   const pauseDialog = $('pause-dialog');
   const victoryDialog = $('victory-dialog');
   const controlsDialog = $('controls-dialog');
+  const onlineDialog = $('online-dialog');
+  const profileDialog = $('profile-dialog');
 
-  const allModals = [settingsDialog, pauseDialog, victoryDialog, controlsDialog];
+  const allModals = [settingsDialog, pauseDialog, victoryDialog, controlsDialog, onlineDialog, profileDialog];
   const openTimestamps = new WeakMap();
 
   function isModalOpen(el) {
@@ -33,13 +43,15 @@ function initUI(game) {
   function closeModal(el) {
     if (!el || el.hidden) return;
     el.hidden = true;
+    if (el === onlineDialog && !game.isOnline) {
+      stopLobbyRoomsSub();
+    }
     if (!game.inLobby && !anyModalOpen()) {
       game.paused = false;
     }
   }
 
-  // Click backdrop to close dismissible modals (guarded against opening click!)
-  for (const el of [settingsDialog, controlsDialog, pauseDialog]) {
+  for (const el of [settingsDialog, controlsDialog, pauseDialog, onlineDialog, profileDialog]) {
     el.addEventListener('click', (e) => {
       if (e.target !== el) return;
       const openedAt = openTimestamps.get(el) || 0;
@@ -56,7 +68,6 @@ function initUI(game) {
     });
   });
 
-  // Prevent focused HUD buttons from eating Space / Enter controls
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('button');
     if (btn && !btn.closest('.modal-overlay') && !btn.closest('#lobby-screen')) {
@@ -64,7 +75,6 @@ function initUI(game) {
     }
   });
 
-  // Dynamic WebKit range fallback when accent-color is unsupported
   if (!CSS.supports('accent-color', 'auto')) {
     for (const range of document.querySelectorAll('input[type="range"]')) {
       const syncVar = () => {
@@ -98,7 +108,8 @@ function initUI(game) {
         : s.mode === 'mixed'
           ? `2 игрока + ${Math.max(1, s.botTeams - 1)} бот(а)`
           : `Вы vs ${s.botTeams} ${s.botTeams === 1 ? 'бот-команда' : 'бот-команды'} (${diffLabel})`;
-    $('lobby-summary').textContent = `${teamText} · ${s.neuronsPerTeam} нейрона · ${s.startingHp} HP · ${mapObj.name}`;
+    const timerTxt = Number(s.turnTime) === 0 ? '∞' : `${s.turnTime}с`;
+    $('lobby-summary').textContent = `${teamText} · ${s.neuronsPerTeam} нейрона · ${s.startingHp} HP · ход ${timerTxt} · ${mapObj.name}`;
   }
 
   document.querySelectorAll('[data-quick-mode]').forEach((btn) => {
@@ -109,7 +120,6 @@ function initUI(game) {
       syncSettingsForm();
     });
   });
-
   document.querySelectorAll('[data-quick-diff]').forEach((btn) => {
     btn.addEventListener('click', () => {
       game.settings.botDifficulty = btn.dataset.quickDiff;
@@ -118,7 +128,6 @@ function initUI(game) {
       syncSettingsForm();
     });
   });
-
   document.querySelectorAll('[data-quick-map]').forEach((btn) => {
     btn.addEventListener('click', () => {
       game.settings.mapType = btn.dataset.quickMap;
@@ -132,21 +141,521 @@ function initUI(game) {
     game.audio.ensureContext();
     game.startNewMatch();
   });
-
   $('btn-start-training').addEventListener('click', () => {
     game.audio.ensureContext();
     game.startTrainingMode();
   });
-
   $('btn-lobby-settings').addEventListener('click', (e) => {
     e.stopPropagation();
     openSettings('match');
   });
-
   $('btn-lobby-controls').addEventListener('click', (e) => {
     e.stopPropagation();
     openModal(controlsDialog);
   });
+
+  // ---- AUTH STRIP & ONLINE ROOMS CONTROLLER ----
+  let lobbyRoomsUnsub = null;
+  let waitingRoom = null;
+
+  function stopLobbyRoomsSub() {
+    if (lobbyRoomsUnsub) {
+      lobbyRoomsUnsub();
+      lobbyRoomsUnsub = null;
+    }
+  }
+
+  function renderAuthError(targetEl, res) {
+    if (!targetEl) return;
+    if (!res || !res.error) {
+      targetEl.hidden = true;
+      targetEl.innerHTML = '';
+      return;
+    }
+    targetEl.hidden = false;
+    const extLink = res.openExternalUrl
+      ? ` <a href="${esc(res.openExternalUrl)}" target="_blank" rel="noopener">Открыть в браузере для входа</a>`
+      : '';
+    targetEl.innerHTML = `${esc(res.error)}${extLink}`;
+  }
+
+  function updateAccountStrip(state) {
+    const { user, profile, serverAvailable } = state || {};
+    const bar = $('lobby-account-bar');
+    if (!window.CloudSync || serverAvailable === false) {
+      bar.hidden = true;
+      return;
+    }
+    bar.hidden = false;
+
+    const outRow = $('acct-signed-out');
+    const inRow = $('acct-signed-in');
+    if (user) {
+      outRow.hidden = true;
+      inRow.hidden = false;
+      $('acct-auth-error').hidden = true;
+      const name = profile?.displayName || user.displayName || 'Игрок';
+      const lvl = profile?.level || 1;
+      const xp = profile?.xp || 0;
+      $('acct-name').textContent = name;
+      $('acct-lvl').textContent = `Уровень ${lvl} · ${xp} XP`;
+      const avatar = $('acct-avatar');
+      const photo = profile?.photoURL || user.photoURL || '';
+      if (photo) {
+        avatar.src = photo;
+        avatar.hidden = false;
+      } else {
+        avatar.hidden = true;
+      }
+      if (isModalOpen(onlineDialog)) {
+        refreshOnlineModalView();
+      }
+    } else {
+      outRow.hidden = false;
+      inRow.hidden = true;
+      if (isModalOpen(onlineDialog)) {
+        refreshOnlineModalView();
+      }
+    }
+  }
+
+  async function handleSignInClick(errEl) {
+    if (!window.CloudSync) return;
+    errEl.hidden = true;
+    const res = await window.CloudSync.signIn();
+    if (!res.ok) {
+      renderAuthError(errEl, res);
+    } else {
+      renderAuthError(errEl, null);
+      const pending = window.CloudSync.getPendingInviteCode();
+      if (pending) {
+        openOnlineModal();
+        tryJoinCode(pending);
+      }
+    }
+  }
+
+  $('btn-google-signin').addEventListener('click', () => handleSignInClick($('acct-auth-error')));
+  $('btn-online-signin').addEventListener('click', () => handleSignInClick($('online-auth-err')));
+  $('btn-signout').addEventListener('click', async () => {
+    waitingRoom = null;
+    stopLobbyRoomsSub();
+    if (window.CloudSync) await window.CloudSync.signOut();
+  });
+
+  function setOnlineMsg(msg, isError = false) {
+    const el = $('online-status-msg');
+    if (!msg) {
+      el.hidden = true;
+      return;
+    }
+    el.hidden = false;
+    el.textContent = msg;
+    el.style.borderColor = isError ? 'rgba(251, 113, 101, 0.6)' : 'rgba(56, 217, 192, 0.4)';
+    el.style.color = isError ? '#fca5a5' : 'var(--text)';
+  }
+
+  function renderRoomsList(rooms) {
+    const list = $('online-rooms-list');
+    if (!rooms || rooms.length === 0) {
+      list.innerHTML = '<div class="empty-note">Нет открытых комнат — создайте первую!</div>';
+      return;
+    }
+    list.innerHTML = rooms
+      .map((r) => {
+        const modeTxt = r.mode === 'coop' ? '🤝 Кооп' : '⚔️ PvP';
+        const mapObj = MAP_PRESETS.find((m) => m.id === r.settings?.mapType);
+        const tt = Number(r.settings?.turnTime) === 0 ? '∞' : `${r.settings?.turnTime || 35}с`;
+        const hostName = r.seats?.[0]?.displayName || 'Хост';
+        return `<div class="room-row">
+          <div class="room-meta">
+            <strong>${modeTxt} · ${esc(hostName)} <span style="opacity:.7">(${esc(r.code)})</span></strong>
+            <span class="room-sub">${esc(mapObj?.name || 'Кора')} · ${r.seats?.length || 1}/${r.maxPlayers} · ${r.settings?.startingHp || 100} HP · ход ${tt}</span>
+          </div>
+          <button type="button" class="btn btn-compact btn-primary" data-join-room-id="${esc(r.roomId)}">Войти</button>
+        </div>`;
+      })
+      .join('');
+    list.querySelectorAll('[data-join-room-id]').forEach((b) => {
+      b.addEventListener('click', () => joinRoomByOpts({ roomId: b.dataset.joinRoomId }));
+    });
+  }
+
+  function renderWaitingRoom(room) {
+    if (!room) return;
+    waitingRoom = room;
+    $('online-lobby-view').hidden = true;
+    $('online-waiting-view').hidden = false;
+    $('wait-room-code').textContent = room.code || '------';
+
+    const modeTxt = room.mode === 'coop' ? '🤝 Кооператив против ботов' : '⚔️ PvP дуэль / схватка';
+    const mapObj = MAP_PRESETS.find((m) => m.id === room.settings?.mapType);
+    const tt = Number(room.settings?.turnTime) === 0 ? '∞ Без таймера' : `${room.settings?.turnTime || 35}с`;
+    $('wait-room-meta').textContent = `${modeTxt} · ${mapObj?.name || 'Извилины Коры'} · ${room.settings?.startingHp || 100} HP · ход ${tt}`;
+
+    const me = window.CloudSync?.getUser();
+    const mySeat = room.seats?.find((s) => s.uid === me?.uid && !s.isBot);
+
+    const seatsHtml = (room.seats || [])
+      .map((s) => {
+        const preset = TEAM_PRESETS[clamp(s.teamIndex || 0, 0, 3)];
+        const isHost = s.uid === room.hostUid;
+        return `<div class="seat-row">
+          <div style="display:flex;align-items:center;gap:8px">
+            <span class="team-dot" style="background:${preset.color};width:11px;height:11px"></span>
+            <strong>${esc(s.displayName)}${isHost ? ' 👑' : ''}${s.isBot ? ' 🤖' : ''}</strong>
+            <span class="room-sub">${esc(preset.name)}</span>
+          </div>
+          <span class="seat-badge ${s.ready ? 'ready' : ''}">${s.ready ? 'Готов' : 'Не готов'}</span>
+        </div>`;
+      })
+      .join('');
+    $('wait-seats-list').innerHTML = seatsHtml;
+
+    if (mySeat) {
+      $('wait-team-select').value = String(mySeat.teamIndex || 0);
+      $('btn-wait-ready').textContent = mySeat.ready ? '⏸ Не готов' : '✓ Готов';
+    }
+
+    const isHost = room.hostUid === me?.uid;
+    const startBtn = $('btn-wait-start');
+    startBtn.hidden = !isHost;
+    if (isHost) {
+      const humans = (room.seats || []).filter((s) => !s.isBot).length;
+      startBtn.disabled = room.mode === 'pvp' ? humans < 2 : humans < 1;
+      startBtn.textContent =
+        room.mode === 'pvp' && humans < 2 ? 'Ожидание 2-го игрока...' : '🚀 Начать онлайн-бой';
+    }
+  }
+
+  function enterRoomSubscription(room) {
+    renderWaitingRoom(room);
+    stopLobbyRoomsSub();
+    if (!window.CloudSync) return;
+    window.CloudSync.subscribeRoom(
+      room.roomId,
+      (updated) => {
+        if (updated.status === 'waiting') {
+          if (isModalOpen(onlineDialog)) renderWaitingRoom(updated);
+        } else if (updated.status === 'active') {
+          if (!game.isOnline || game.onlineRoom?.roomId !== updated.roomId) {
+            closeModal(onlineDialog);
+            waitingRoom = null;
+            window.CloudSync.clearPendingInviteCode();
+            game.startOnlineMatch(updated);
+          } else {
+            game.onOnlineRoomUpdate(updated);
+          }
+        } else if (updated.status === 'completed') {
+          if (game.isOnline) {
+            game.onOnlineRoomUpdate(updated);
+          } else {
+            waitingRoom = null;
+            refreshOnlineModalView();
+          }
+        }
+      },
+      (turnDoc) => {
+        game.onOnlineTurnDoc(turnDoc);
+      }
+    );
+  }
+
+  async function joinRoomByOpts(opts) {
+    if (!window.CloudSync) return;
+    setOnlineMsg('Подключение к комнате...');
+    try {
+      const res = await window.CloudSync.joinRoom(opts);
+      setOnlineMsg('');
+      window.CloudSync.clearPendingInviteCode();
+      enterRoomSubscription(res.room);
+    } catch (err) {
+      setOnlineMsg(err.message, true);
+    }
+  }
+
+  function tryJoinCode(code) {
+    const clean = String(code || '').toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 6);
+    $('input-room-code').value = clean;
+    if (clean.length === 6 && window.CloudSync?.getUser()) {
+      joinRoomByOpts({ code: clean });
+    }
+  }
+
+  function refreshOnlineModalView() {
+    const offline = !window.CloudSync || !window.CloudSync.isServerAvailable();
+    $('online-offline-note').hidden = !offline;
+    if (offline) {
+      $('online-auth-gate').hidden = true;
+      $('online-lobby-view').hidden = true;
+      $('online-waiting-view').hidden = true;
+      return;
+    }
+
+    const user = window.CloudSync.getUser();
+    if (!user) {
+      $('online-auth-gate').hidden = false;
+      $('online-lobby-view').hidden = true;
+      $('online-waiting-view').hidden = true;
+      stopLobbyRoomsSub();
+      return;
+    }
+
+    $('online-auth-gate').hidden = true;
+    if (waitingRoom) {
+      renderWaitingRoom(waitingRoom);
+    } else {
+      $('online-waiting-view').hidden = true;
+      $('online-lobby-view').hidden = false;
+      if (!lobbyRoomsUnsub) {
+        lobbyRoomsUnsub = window.CloudSync.subscribeLobbyRooms(renderRoomsList);
+      }
+    }
+  }
+
+  function openOnlineModal() {
+    setOnlineMsg('');
+    refreshOnlineModalView();
+    openModal(onlineDialog);
+    const pending = window.CloudSync?.getPendingInviteCode();
+    if (pending) $('input-room-code').value = pending;
+  }
+
+  $('btn-open-online').addEventListener('click', (e) => {
+    e.stopPropagation();
+    openOnlineModal();
+  });
+
+  $('btn-join-by-code').addEventListener('click', () => {
+    tryJoinCode($('input-room-code').value);
+  });
+
+  $('btn-create-room').addEventListener('click', async () => {
+    if (!window.CloudSync?.getUser()) return;
+    setOnlineMsg('Создание комнаты...');
+    try {
+      const mode = $('room-mode').value;
+      const res = await window.CloudSync.createRoom({
+        mode,
+        isPublic: $('room-public').checked,
+        maxPlayers: mode === 'coop' ? 2 : 4,
+        settings: {
+          mapType: $('room-map').value,
+          startingHp: parseInt($('room-hp').value, 10),
+          turnTime: parseInt($('room-turn-time').value, 10),
+          botDifficulty: $('room-bot-diff').value,
+          botTeams: parseInt($('room-bot-teams').value, 10),
+          neuronsPerTeam: game.settings.neuronsPerTeam,
+          windMode: game.settings.windMode,
+          gravityMode: game.settings.gravityMode,
+          synapseFeatures: game.settings.synapseFeatures,
+          crateFrequency: game.settings.crateFrequency,
+          fallDamage: game.settings.fallDamage,
+        },
+      });
+      setOnlineMsg('');
+      enterRoomSubscription(res.room);
+    } catch (err) {
+      setOnlineMsg(err.message, true);
+    }
+  });
+
+  $('btn-copy-invite').addEventListener('click', async () => {
+    if (!waitingRoom) return;
+    const url = `${window.location.origin}${window.location.pathname}?room=${waitingRoom.code}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      $('btn-copy-invite').textContent = '✓ Ссылка скопирована!';
+      setTimeout(() => {
+        $('btn-copy-invite').textContent = '📋 Скопировать ссылку-приглашение';
+      }, 2000);
+    } catch {
+      $('wait-room-meta').textContent = `Скопируйте ссылку: ${url}`;
+    }
+  });
+
+  $('btn-wait-ready').addEventListener('click', async () => {
+    if (!waitingRoom || !window.CloudSync) return;
+    const me = window.CloudSync.getUser();
+    const mySeat = waitingRoom.seats?.find((s) => s.uid === me?.uid && !s.isBot);
+    try {
+      const res = await window.CloudSync.updateReady(waitingRoom.roomId, { ready: !mySeat?.ready });
+      renderWaitingRoom(res.room);
+    } catch (err) {
+      setOnlineMsg(err.message, true);
+    }
+  });
+
+  $('wait-team-select').addEventListener('change', async (e) => {
+    if (!waitingRoom || !window.CloudSync) return;
+    try {
+      const res = await window.CloudSync.updateReady(waitingRoom.roomId, {
+        teamIndex: parseInt(e.target.value, 10),
+      });
+      renderWaitingRoom(res.room);
+    } catch {}
+  });
+
+  $('btn-wait-start').addEventListener('click', async () => {
+    if (!waitingRoom || !window.CloudSync) return;
+    try {
+      const res = await window.CloudSync.startRoom(waitingRoom.roomId);
+      closeModal(onlineDialog);
+      waitingRoom = null;
+      game.startOnlineMatch(res.room);
+    } catch (err) {
+      $('wait-room-meta').textContent = err.message;
+    }
+  });
+
+  $('btn-wait-leave').addEventListener('click', async () => {
+    if (!waitingRoom || !window.CloudSync) return;
+    const id = waitingRoom.roomId;
+    waitingRoom = null;
+    window.CloudSync.unsubscribeRoom();
+    await window.CloudSync.leaveRoom(id).catch(() => {});
+    refreshOnlineModalView();
+  });
+
+  // ---- PROFILE, XP, LEADERBOARD & MATCH LOGS ----
+  function switchProfileTab(name) {
+    document.querySelectorAll('.ptab-btn').forEach((b) => b.classList.toggle('active', b.dataset.ptab === name));
+    document.querySelectorAll('.profile-pane').forEach((p) => {
+      p.hidden = p.dataset.ppane !== name;
+    });
+    if (name === 'leaderboard') loadLeaderboard();
+    if (name === 'logs') loadMatchLogs();
+  }
+
+  document.querySelectorAll('.ptab-btn').forEach((b) => {
+    b.addEventListener('click', () => switchProfileTab(b.dataset.ptab));
+  });
+
+  function renderProfileStats() {
+    const p = window.CloudSync?.getProfile();
+    if (!p) return;
+    const lvl = p.level || 1;
+    const xp = p.xp || 0;
+    const prevReq = (lvl - 1) * (lvl - 1) * 120;
+    const nextReq = lvl * lvl * 120;
+    const pct = clamp(((xp - prevReq) / Math.max(1, nextReq - prevReq)) * 100, 0, 100);
+    $('prof-lvl-label').textContent = `Уровень ${lvl}`;
+    $('prof-xp-label').textContent = `${xp} / ${nextReq} XP`;
+    $('prof-xp-fill').style.width = `${pct}%`;
+
+    const shots = p.shotsFired || 0;
+    const acc = shots > 0 ? Math.round(((p.shotsHit || 0) / shots) * 100) : 0;
+    let favW = '—';
+    const entries = Object.entries(p.weaponCounts || {});
+    if (entries.length > 0) {
+      entries.sort((a, b) => b[1] - a[1]);
+      const wObj = WEAPON_BY_ID[entries[0][0]];
+      favW = wObj ? `${wObj.icon} ${wObj.short}` : entries[0][0];
+    }
+
+    $('prof-stats-grid').innerHTML = `
+      <div class="stat-tile"><strong>${p.matchesPlayed || 0}</strong><span>Матчей</span></div>
+      <div class="stat-tile"><strong>${p.wins || 0}</strong><span>Побед</span></div>
+      <div class="stat-tile"><strong>${p.coopWins || 0}</strong><span>Кооп побед</span></div>
+      <div class="stat-tile"><strong>${acc}%</strong><span>Точность</span></div>
+      <div class="stat-tile"><strong>${p.totalDamage || 0}</strong><span>Урон всего</span></div>
+      <div class="stat-tile"><strong style="font-size:0.86rem">${esc(favW)}</strong><span>Любимое</span></div>
+    `;
+    $('prof-nickname').value = p.displayName || '';
+    $('prof-team').value = String(p.preferredTeam || 0);
+  }
+
+  async function loadLeaderboard() {
+    const box = $('leaderboard-list');
+    box.innerHTML = '<div class="empty-note">Загрузка рейтинга...</div>';
+    const rows = await window.CloudSync.fetchLeaderboard();
+    if (!rows.length) {
+      box.innerHTML = '<div class="empty-note">Пока нет записей в рейтинге.</div>';
+      return;
+    }
+    box.innerHTML = rows
+      .map((r, idx) => {
+        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
+        return `<div class="lb-row">
+          <div><strong>${medal} ${esc(r.displayName)}</strong> <span class="room-sub">Ур. ${r.level || 1}</span></div>
+          <div style="font-family:var(--font-mono);font-size:0.8rem">${r.xp || 0} XP · ${r.wins || 0}W/${r.losses || 0}L</div>
+        </div>`;
+      })
+      .join('');
+  }
+
+  async function loadMatchLogs() {
+    const box = $('match-logs-list');
+    box.innerHTML = '<div class="empty-note">Загрузка истории...</div>';
+    const matches = await window.CloudSync.fetchRecentMatches();
+    if (!matches.length) {
+      box.innerHTML = '<div class="empty-note">Сыграйте бой против ботов или онлайн, чтобы сохранить первый лог!</div>';
+      return;
+    }
+    box.innerHTML = matches
+      .map((m) => {
+        const modeTxt = m.mode === 'coop' ? '🤝 Кооп' : m.mode === 'pvp' ? '⚔️ PvP' : '🤖 Соло';
+        const dtStr = m.createdAt ? new Date(m.createdAt).toLocaleDateString('ru-RU') : '';
+        const chips = (m.turnSummary || [])
+          .slice(0, 30)
+          .map((t) => {
+            const wObj = WEAPON_BY_ID[t.w];
+            return `<span class="turn-chip">#${t.s} ${wObj ? wObj.icon : ''} ${t.d || 0}dmg${t.k ? ` 💀${t.k}` : ''}${t.p ? ' 🌀' : ''}</span>`;
+          })
+          .join('');
+        return `<details class="match-log-card">
+          <summary>
+            <span>${modeTxt} · ${esc(m.winnerName || 'Матч')}</span>
+            <span class="room-sub">${m.turnsPlayed || 0} ходов · ${dtStr}</span>
+          </summary>
+          <div class="room-sub">Карта: ${esc(m.mapType)} · seed ${m.mapSeed || 0}</div>
+          <div class="turn-chip-list">${chips || '<span class="room-sub">Без подробного лога</span>'}</div>
+        </details>`;
+      })
+      .join('');
+  }
+
+  $('btn-open-profile').addEventListener('click', (e) => {
+    e.stopPropagation();
+    $('prof-save-msg').hidden = true;
+    renderProfileStats();
+    switchProfileTab('stats');
+    openModal(profileDialog);
+  });
+
+  $('btn-save-profile').addEventListener('click', async () => {
+    const msg = $('prof-save-msg');
+    msg.hidden = true;
+    try {
+      await window.CloudSync.updateProfile({
+        displayName: $('prof-nickname').value.trim(),
+        preferredTeam: parseInt($('prof-team').value, 10),
+      });
+      msg.textContent = 'Профиль обновлён!';
+      msg.hidden = false;
+      renderProfileStats();
+    } catch (err) {
+      msg.textContent = err.message;
+      msg.hidden = false;
+    }
+  });
+
+  // Subscribe to CloudSync auth changes (safe even if CloudSync isn't bundled)
+  const attachCloud = () => {
+    if (!window.CloudSync) {
+      $('lobby-account-bar').hidden = true;
+      return;
+    }
+    window.CloudSync.onAuthChange((state) => {
+      updateAccountStrip(state);
+    });
+    const pending = window.CloudSync.getPendingInviteCode();
+    if (pending) {
+      openOnlineModal();
+      if (window.CloudSync.getUser()) tryJoinCode(pending);
+    }
+  };
+  setTimeout(attachCloud, 0);
 
   // ---- SETTINGS SHEET ----
   function switchSettingsTab(tabName) {
@@ -159,7 +668,6 @@ function initUI(game) {
       p.hidden = p.dataset.pane !== tabName;
     });
   }
-
   document.querySelectorAll('.tab-btn').forEach((b) => {
     b.addEventListener('click', () => switchSettingsTab(b.dataset.tab));
   });
@@ -181,7 +689,6 @@ function initUI(game) {
     $('set-difficulty').value = s.botDifficulty;
     $('set-team-color').value = String(s.playerTeamIndex);
     $('set-team-name').value = s.playerTeamName;
-
     $('set-hp').value = String(s.startingHp);
     $('set-turn-time').value = String(s.turnTime);
     $('set-map-type').value = s.mapType;
@@ -191,7 +698,6 @@ function initUI(game) {
     $('set-crates').value = s.crateFrequency;
     $('set-fall-damage').checked = !!s.fallDamage;
     $('set-synapse-features').checked = !!s.synapseFeatures;
-
     $('set-theme').value = s.theme;
     $('set-gfx-preset').value = s.graphicsPreset;
     $('set-glow').checked = !!s.glow;
@@ -205,7 +711,6 @@ function initUI(game) {
     $('set-sfx-vol').value = String(Math.round(s.sfxVolume * 100));
     $('val-sfx-vol').textContent = `${Math.round(s.sfxVolume * 100)}%`;
     $('set-ambient-audio').checked = !!s.ambientAudio;
-
     $('settings-match-hint').hidden = game.inLobby;
   }
 
@@ -217,7 +722,6 @@ function initUI(game) {
     s.botDifficulty = $('set-difficulty').value;
     s.playerTeamIndex = parseInt($('set-team-color').value, 10);
     s.playerTeamName = $('set-team-name').value.trim() || TEAM_PRESETS[s.playerTeamIndex].name;
-
     s.startingHp = parseInt($('set-hp').value, 10);
     s.turnTime = parseInt($('set-turn-time').value, 10);
     s.mapType = $('set-map-type').value;
@@ -245,7 +749,6 @@ function initUI(game) {
     $('val-neurons-count').textContent = String(s.neuronsPerTeam);
     $('val-particles').textContent = `${Math.round(s.particlesMult * 100)}%`;
     $('val-sfx-vol').textContent = `${Math.round(s.sfxVolume * 100)}%`;
-
     game.applySettingsLive(prevTheme !== s.theme);
     renderLobbyQuickOptions();
   }
@@ -258,20 +761,17 @@ function initUI(game) {
       game.applySettingsLive(false);
     }
   });
-
   settingsDialog.querySelectorAll('input, select').forEach((el) => {
     if (el.id === 'set-gfx-preset') return;
     el.addEventListener('input', () => readSettingsFromForm());
     el.addEventListener('change', () => readSettingsFromForm());
   });
-
   $('btn-settings-restart').addEventListener('click', () => {
     readSettingsFromForm();
     closeModal(settingsDialog);
     if (game.isTraining) game.startTrainingMode();
     else game.startNewMatch();
   });
-
   $('btn-reset-settings').addEventListener('click', () => {
     game.settings = { ...DEFAULT_SETTINGS };
     syncSettingsForm();
@@ -279,7 +779,7 @@ function initUI(game) {
     renderLobbyQuickOptions();
   });
 
-  // ---- ARSENAL (with clear weapon names & short tags!) ----
+  // ---- ARSENAL (17 Weapons!) ----
   function buildArsenalGrid() {
     const grid = $('arsenal-grid');
     grid.innerHTML = '';
@@ -292,8 +792,8 @@ function initUI(game) {
         <span class="w-icon">${w.icon}</span>
         <span class="w-meta">
           <span class="w-titles">
-            <span class="w-name">${w.short}</span>
-            <span class="w-tag">${w.tag || ''}</span>
+            <span class="w-name">${esc(w.short)}</span>
+            <span class="w-tag">${esc(w.tag || '')}</span>
           </span>
           <span class="w-ammo" data-ammo-for="${w.id}">∞</span>
         </span>
@@ -311,30 +811,24 @@ function initUI(game) {
   $('btn-hud-arsenal').addEventListener('click', () => {
     arsenalDrawer.hidden = !arsenalDrawer.hidden;
   });
-
   $('btn-close-arsenal').addEventListener('click', () => {
     arsenalDrawer.hidden = true;
   });
-
   $('btn-hud-settings').addEventListener('click', (e) => {
     e.stopPropagation();
     openSettings('graphics');
   });
-
   $('btn-hud-pause').addEventListener('click', (e) => {
     e.stopPropagation();
     togglePause();
   });
-
   $('btn-hud-help').addEventListener('click', (e) => {
     e.stopPropagation();
     if (!game.inLobby) game.paused = true;
     openModal(controlsDialog);
   });
-
   $('btn-hud-overdrive').addEventListener('click', () => game.activateOverdrive());
 
-  // Training toolbar + collapse toggle
   $('btn-train-reset').addEventListener('click', () => game.resetTrainingRange());
   $('btn-train-wind').addEventListener('click', () => game.cycleTrainingWind());
   $('btn-train-battle').addEventListener('click', () => game.startNewMatch());
@@ -344,7 +838,6 @@ function initUI(game) {
     $('btn-train-collapse').textContent = body.hidden ? '+' : '—';
   });
 
-  // Fuse pills (1-5s)
   document.querySelectorAll('[data-fuse]').forEach((btn) => {
     btn.addEventListener('click', () => {
       game.grenadeFuse = parseInt(btn.dataset.fuse, 10);
@@ -353,7 +846,6 @@ function initUI(game) {
     });
   });
 
-  // On-screen Walk & Aim hold buttons
   function bindHoldButton(el, keyName) {
     const start = (e) => {
       e.preventDefault();
@@ -379,10 +871,7 @@ function initUI(game) {
   fireBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     game.audio.ensureContext();
-    const active = game.getActiveNeuron();
-    if (active && !game.teams[active.teamIndex].isBot) {
-      game.beginCharge();
-    }
+    game.beginCharge();
   });
   const endFire = () => {
     if (game.phase === 'charging') game.releaseCharge();
@@ -401,10 +890,9 @@ function initUI(game) {
 
   function togglePause() {
     if (game.inLobby || game.phase === 'game_over') return;
-    if (isModalOpen(pauseDialog)) {
-      closeModal(pauseDialog);
-    } else {
-      game.paused = true;
+    if (isModalOpen(pauseDialog)) closeModal(pauseDialog);
+    else {
+      if (!game.isOnline) game.paused = true;
       openModal(pauseDialog);
     }
   }
@@ -412,7 +900,8 @@ function initUI(game) {
   $('btn-pause-resume').addEventListener('click', () => closeModal(pauseDialog));
   $('btn-pause-restart').addEventListener('click', () => {
     closeModal(pauseDialog);
-    if (game.isTraining) game.startTrainingMode();
+    if (game.isOnline) game.returnToLobby();
+    else if (game.isTraining) game.startTrainingMode();
     else game.startNewMatch();
   });
   $('btn-pause-settings').addEventListener('click', () => {
@@ -426,7 +915,8 @@ function initUI(game) {
 
   $('btn-vic-rematch').addEventListener('click', () => {
     closeModal(victoryDialog);
-    game.startNewMatch();
+    if (game.isOnline) game.returnToLobby();
+    else game.startNewMatch();
   });
   $('btn-vic-lobby').addEventListener('click', () => {
     closeModal(victoryDialog);
@@ -442,9 +932,10 @@ function initUI(game) {
     const active = g.getActiveNeuron();
     const team = active ? g.teams[active.teamIndex] : null;
     const weapon = WEAPON_BY_ID[g.selectedWeaponId];
+    const isMyTurn = g.isLocalHumanTurn();
+    const unlimited = g.isTraining || Number(g._activeSetting('turnTime')) === 0;
 
-    const trainPanel = $('training-panel');
-    trainPanel.hidden = !g.isTraining;
+    $('training-panel').hidden = !g.isTraining;
     $('hud-teams').hidden = g.isTraining;
 
     if (g.isTraining) {
@@ -455,19 +946,19 @@ function initUI(game) {
         { done: ck.moved, text: 'Походить (◀ ▶ или A/D)' },
         { done: ck.jumped, text: 'Прыжок (Q) или сальто (E)' },
         { done: ck.hitTarget, text: 'Прицел (▲ ▼) и выстрел в мишень' },
-        { done: ck.switchedWeapon, text: 'Сменить оружие в Арсенале' },
+        { done: ck.switchedWeapon, text: 'Сменить оружие (всего 17 видов!)' },
         { done: ck.triggeredNode, text: 'Подорвать Синаптический узел' },
       ];
       $('train-checklist').innerHTML = items
         .map(
           (it) =>
-            `<div class="train-step ${it.done ? 'done' : ''}"><span>${it.done ? '✓' : '○'}</span> ${it.text}</div>`
+            `<div class="train-step ${it.done ? 'done' : ''}"><span>${it.done ? '✓' : '○'}</span> ${esc(it.text)}</div>`
         )
         .join('');
     }
 
     const timerEl = $('hud-timer');
-    if (g.isTraining) {
+    if (unlimited && g.phase !== 'retreat') {
       timerEl.textContent = '∞';
       timerEl.classList.remove('urgent', 'retreat');
     } else {
@@ -478,9 +969,8 @@ function initUI(game) {
     }
 
     if (team && active) {
-      $('hud-turn-team').textContent = g.isTraining
-        ? '🎯 Полигон'
-        : `${team.name}${team.isBot ? ' (БОТ)' : ''}`;
+      const suffix = team.isBot ? ' (БОТ)' : g.isOnline && !isMyTurn ? ' (Ожидание)' : '';
+      $('hud-turn-team').textContent = g.isTraining ? '🎯 Полигон' : `${team.name}${suffix}`;
       $('hud-turn-team').style.color = team.color;
       const roleTxt = active.role ? ` · ${active.role.icon} ${active.role.label}` : '';
       $('hud-turn-neuron').textContent =
@@ -491,7 +981,7 @@ function initUI(game) {
             : `${active.name}${roleTxt}`;
     }
 
-    const maxW = g.settings.windMode === 'storm' ? 220 : 120;
+    const maxW = g._activeSetting('windMode') === 'storm' ? 220 : 120;
     const normWind = clamp(g.wind / maxW, -1, 1);
     const windFill = $('hud-wind-fill');
     if (normWind >= 0) {
@@ -502,11 +992,10 @@ function initUI(game) {
       windFill.style.width = `${Math.abs(normWind) * 50}%`;
     }
     const windVal = Math.round(Math.abs(g.wind));
-    $('hud-wind-text').textContent =
-      windVal < 5 ? 'Штиль' : `${g.wind > 0 ? '→' : '←'} ${windVal}`;
+    $('hud-wind-text').textContent = windVal < 5 ? 'Штиль' : `${g.wind > 0 ? '→' : '←'} ${windVal}`;
 
     const bioEl = $('hud-bio-pill');
-    if (g.isTraining) {
+    if (unlimited && g.isTraining) {
       bioEl.textContent = '∞ Без таймера';
       bioEl.style.color = '#38d9c0';
       bioEl.hidden = false;
@@ -514,7 +1003,7 @@ function initUI(game) {
       bioEl.textContent = '🌊 Внезапная смерть';
       bioEl.style.color = '#fb7165';
       bioEl.hidden = false;
-    } else if (g.settings.synapseFeatures) {
+    } else if (g._activeSetting('synapseFeatures')) {
       bioEl.textContent = `🧬 ${g.activeBioEvent.name}`;
       bioEl.style.color = g.activeBioEvent.color;
       bioEl.hidden = false;
@@ -532,14 +1021,16 @@ function initUI(game) {
           row.dataset.teamIdx = String(t.index);
           row.innerHTML = `
             <span class="team-dot" style="background:${t.color}"></span>
-            <span class="team-lbl">${t.name}${t.isBot ? ' 🤖' : ''}</span>
+            <span class="team-lbl">${esc(t.name)}${t.isBot ? ' 🤖' : ''}</span>
             <span class="team-bar"><span class="team-bar-fill" style="background:${t.color}"></span></span>
             <span class="team-val">0</span>
           `;
           teamsBox.appendChild(row);
         }
       }
-      const maxTeamHp = (g.settings.neuronsPerTeam || 4) * (g.settings.startingHp || 100);
+      const perTeam = Number(g._activeSetting('neuronsPerTeam')) || 4;
+      const startHp = Number(g._activeSetting('startingHp')) || 100;
+      const maxTeamHp = perTeam * startHp;
       for (const t of g.teams) {
         const hpSum = g.neurons
           .filter((n) => n.teamIndex === t.index && n.alive)
@@ -567,13 +1058,14 @@ function initUI(game) {
       });
 
       const odBtn = $('btn-hud-overdrive');
-      odBtn.hidden = !g.settings.synapseFeatures && !g.isTraining;
-      if (g.settings.synapseFeatures || g.isTraining) {
+      const showOd = g._activeSetting('synapseFeatures') || g.isTraining;
+      odBtn.hidden = !showOd;
+      if (showOd) {
         $('hud-od-fill').style.width = `${team.charge}%`;
         $('hud-od-pct').textContent = g.overdriveArmed ? 'АКТИВЕН!' : `${team.charge}%`;
-        odBtn.classList.toggle('ready', team.charge >= 100 && !team.isBot);
+        odBtn.classList.toggle('ready', team.charge >= 100 && isMyTurn);
         odBtn.classList.toggle('armed', g.overdriveArmed);
-        odBtn.disabled = team.isBot || (team.charge < 100 && !g.overdriveArmed);
+        odBtn.disabled = !isMyTurn || (team.charge < 100 && !g.overdriveArmed);
       }
 
       for (const w of WEAPONS) {
@@ -581,14 +1073,15 @@ function initUI(game) {
         if (!card) continue;
         const a = team.ammo[w.id] || 0;
         card.classList.toggle('selected', w.id === g.selectedWeaponId);
-        card.disabled = team.isBot || a <= 0;
+        card.disabled = !isMyTurn || a <= 0;
         const ammoEl = card.querySelector(`[data-ammo-for="${w.id}"]`);
         if (ammoEl) ammoEl.textContent = Number.isFinite(a) ? `×${a}` : '∞';
       }
 
-      const humanActive = !team.isBot && (g.phase === 'aiming' || g.phase === 'charging');
-      const canMove = !team.isBot && (g.phase === 'aiming' || g.phase === 'retreat');
-      fireBtn.disabled = !humanActive;
+      const humanActive = isMyTurn && (g.phase === 'aiming' || g.phase === 'charging');
+      const canMove = isMyTurn && (g.phase === 'aiming' || g.phase === 'retreat');
+      const hasSheep = g.sheeps.length > 0 && g.isLocalControllerForActive();
+      fireBtn.disabled = !humanActive && !hasSheep;
       $('btn-jump-fwd').disabled = !canMove;
       $('btn-jump-back').disabled = !canMove;
       $('btn-walk-left').disabled = !canMove;
@@ -596,16 +1089,21 @@ function initUI(game) {
       $('btn-aim-up').disabled = !humanActive;
       $('btn-aim-down').disabled = !humanActive;
 
-      fireBtn.textContent =
-        weapon.category === 'target' || weapon.category === 'teleport'
-          ? '🎯 Тап по карте'
-          : weapon.category === 'utility_rope'
-            ? active.rope.active
-              ? '✂️ Отцепить'
-              : '🪝 Захват'
-            : weapon.chargeable
-              ? '🔥 Огонь'
-              : '⚡ Выстрел';
+      fireBtn.textContent = hasSheep
+        ? '💥 Подорвать!'
+        : weapon.category === 'girder'
+          ? '🧱 Тап — мост'
+          : weapon.category === 'target' || weapon.category === 'teleport'
+            ? '🎯 Тап по карте'
+            : weapon.category === 'homing' && !g.homingTarget
+              ? '🎯 Тап — маяк'
+              : weapon.category === 'utility_rope'
+                ? active.rope.active
+                  ? '✂️ Отцепить'
+                  : '🪝 Захват'
+                : weapon.chargeable
+                  ? '🔥 Огонь'
+                  : '⚡ Выстрел';
     }
   }
 
@@ -627,7 +1125,7 @@ function initUI(game) {
     },
     togglePause,
     closeTopModal() {
-      for (const m of [controlsDialog, settingsDialog, pauseDialog]) {
+      for (const m of [controlsDialog, settingsDialog, pauseDialog, onlineDialog, profileDialog]) {
         if (isModalOpen(m)) {
           closeModal(m);
           return;
@@ -657,21 +1155,30 @@ function initUI(game) {
       const box = $('hud-killfeed');
       box.innerHTML = list
         .slice(0, 4)
-        .map((item) => `<div class="kf-item">${item.msg}</div>`)
+        .map((item) => `<div class="kf-item">${esc(item.msg)}</div>`)
         .join('');
     },
-    showVictory(winner, teams, neurons, turns) {
-      if (winner) {
+    showVictory(winner, teams, neurons, turns, meta = {}) {
+      if (meta.winnerSide === 'coop_players') {
+        $('vic-title').textContent = 'Победа команды игроков!';
+        $('vic-title').style.color = '#4ade80';
+        $('vic-sub').textContent = 'Вы совместно переиграли нейро-ботов и сохранили контроль над корой!';
+      } else if (meta.winnerSide === 'draw') {
+        $('vic-title').textContent = 'Ничья!';
+        $('vic-title').style.color = '#fbbf24';
+        $('vic-sub').textContent = 'Все нейроны растворились в ликворе одновременно.';
+      } else if (winner) {
         $('vic-title').textContent = `Победа: ${winner.name}!`;
         $('vic-title').style.color = winner.color;
         $('vic-sub').textContent = winner.isBot
           ? 'Нейросеть захватила доминирование в коре головного мозга.'
-          : 'Ваши нейроны установили полный контроль над синапсами!';
+          : 'Отряд установил полный контроль над синапсами!';
       } else {
         $('vic-title').textContent = 'Ничья!';
         $('vic-title').style.color = '#fbbf24';
         $('vic-sub').textContent = 'Все нейроны растворились в ликворе одновременно.';
       }
+
       const statsHtml = teams
         .map((t) => {
           const alive = neurons.filter((n) => n.teamIndex === t.index && n.alive).length;
@@ -679,12 +1186,13 @@ function initUI(game) {
             .filter((n) => n.teamIndex === t.index && n.alive)
             .reduce((a, b) => a + b.hp, 0);
           return `<div class="vic-row">
-            <span style="color:${t.color};font-weight:700">${t.name}${t.isBot ? ' 🤖' : ''}</span>
+            <span style="color:${t.color};font-weight:700">${esc(t.name)}${t.isBot ? ' 🤖' : ''}</span>
             <span>Выжило: ${alive} · ${hp} HP</span>
           </div>`;
         })
         .join('');
       $('vic-stats').innerHTML = `<div class="vic-meta">Сыграно ходов: ${turns}</div>${statsHtml}`;
+      $('btn-vic-rematch').textContent = meta.isOnline ? '🌐 В онлайн-лобби' : '🔄 Реванш';
       openModal(victoryDialog);
     },
   };

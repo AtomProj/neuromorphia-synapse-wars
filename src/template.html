@@ -25,6 +25,30 @@
         </div>
       </header>
 
+      <!-- Account Strip (optional sign-in, never blocks solo/training play) -->
+      <div id="lobby-account-bar" class="account-strip">
+        <div id="acct-signed-out" class="acct-row">
+          <span class="acct-hint">Войдите, чтобы играть онлайн, копить опыт и сохранять логи боёв</span>
+          <button id="btn-google-signin" type="button" class="btn btn-compact btn-google">
+            <span class="g-dot" aria-hidden="true">G</span> Войти через Google
+          </button>
+        </div>
+        <div id="acct-signed-in" class="acct-row" hidden>
+          <div class="acct-info">
+            <img id="acct-avatar" class="acct-avatar" src="" alt="" hidden />
+            <div>
+              <div id="acct-name" class="acct-name">Игрок</div>
+              <div id="acct-lvl" class="acct-lvl">Уровень 1 · 0 XP</div>
+            </div>
+          </div>
+          <div class="acct-btns">
+            <button id="btn-open-profile" type="button" class="btn btn-compact">📊 Профиль и Логи</button>
+            <button id="btn-signout" type="button" class="btn btn-compact" title="Выйти">Выйти</button>
+          </div>
+        </div>
+        <div id="acct-auth-error" class="acct-error" hidden></div>
+      </div>
+
       <div class="lobby-section">
         <span class="section-label">Режим боя</span>
         <div class="pill-group">
@@ -58,6 +82,7 @@
 
       <div class="lobby-actions">
         <button id="btn-play-now" type="button" class="btn btn-primary">▶ Начать битву</button>
+        <button id="btn-open-online" type="button" class="btn btn-online">🌐 Онлайн (PvP / Кооп)</button>
         <button id="btn-start-training" type="button" class="btn btn-accent-outline">🎯 Тренировка</button>
         <button id="btn-lobby-settings" type="button" class="btn">⚙ Настройки</button>
         <button id="btn-lobby-controls" type="button" class="btn">⌨ Управление</button>
@@ -296,6 +321,8 @@
                 <option value="35">35 секунд (Стандарт)</option>
                 <option value="45">45 секунд</option>
                 <option value="60">60 секунд</option>
+                <option value="90">90 секунд (Долгий ход)</option>
+                <option value="0">∞ Без таймера</option>
               </select>
             </div>
             <div class="field">
@@ -492,6 +519,198 @@
     </div>
   </div>
 
+  <!-- ==================== ONLINE MULTIPLAYER MODAL (PvP & CO-OP) ==================== -->
+  <div id="online-dialog" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="online-title">
+    <div class="modal-card">
+      <div class="dialog-head">
+        <h2 id="online-title">🌐 Онлайн-комнаты (PvP и Кооп)</h2>
+        <button type="button" class="btn btn-compact close-x" data-close-modal aria-label="Закрыть">✕</button>
+      </div>
+
+      <div class="dialog-body">
+        <div id="online-auth-gate" class="online-gate" hidden>
+          <p>Для создания комнат, приглашения друзей и сохранения статистики войдите в аккаунт.</p>
+          <button id="btn-online-signin" type="button" class="btn btn-google">
+            <span class="g-dot" aria-hidden="true">G</span> Войти через Google
+          </button>
+          <div id="online-auth-err" class="acct-error" hidden></div>
+        </div>
+
+        <div id="online-offline-note" class="hint-banner" hidden>
+          Онлайн-режим доступен на игровом сервере. Здесь вы можете играть против ботов, в хот-сит и на тренировочном полигоне!
+        </div>
+
+        <!-- Lobby Browser & Create Room -->
+        <div id="online-lobby-view" hidden>
+          <div id="online-status-msg" class="hint-banner" hidden></div>
+
+          <div class="online-card-block">
+            <span class="section-label">Войти по коду приглашения</span>
+            <div class="inline-form">
+              <input id="input-room-code" type="text" maxlength="6" placeholder="Например: A7K9P2" autocomplete="off" />
+              <button id="btn-join-by-code" type="button" class="btn btn-primary btn-compact">Войти</button>
+            </div>
+          </div>
+
+          <div class="online-card-block">
+            <span class="section-label">Создать новую комнату</span>
+            <div class="settings-grid">
+              <div class="field">
+                <label for="room-mode">Формат игры</label>
+                <select id="room-mode">
+                  <option value="pvp">⚔️ PvP (игрок против игрока)</option>
+                  <option value="coop">🤝 Кооператив (вместе против ботов)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="room-map">Ландшафт</label>
+                <select id="room-map">
+                  <option value="cortex">Извилины Коры</option>
+                  <option value="bridges">Мозолистое Тело</option>
+                  <option value="cavern">Пещера Ствола</option>
+                  <option value="islands">Острова</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="room-hp">HP нейронов</label>
+                <select id="room-hp">
+                  <option value="50">50 HP</option>
+                  <option value="100" selected>100 HP</option>
+                  <option value="150">150 HP</option>
+                  <option value="200">200 HP</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="room-turn-time">Время на ход</label>
+                <select id="room-turn-time">
+                  <option value="25">25 сек</option>
+                  <option value="35" selected>35 сек</option>
+                  <option value="60">60 сек</option>
+                  <option value="90">90 сек</option>
+                  <option value="0">∞ Без таймера</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="room-bot-diff">Боты (для Кооп)</label>
+                <select id="room-bot-diff">
+                  <option value="novice">Новичок</option>
+                  <option value="tactician" selected>Тактик</option>
+                  <option value="genius">Гений</option>
+                  <option value="overmind">Сверхразум</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="room-bot-teams">Команд ботов (Кооп)</label>
+                <select id="room-bot-teams">
+                  <option value="1" selected>1 команда</option>
+                  <option value="2">2 команды</option>
+                </select>
+              </div>
+              <div class="field full">
+                <label class="check-row">
+                  <input id="room-public" type="checkbox" checked />
+                  <span>Показывать в открытом списке комнат</span>
+                </label>
+              </div>
+            </div>
+            <button id="btn-create-room" type="button" class="btn btn-primary" style="margin-top:10px;width:100%">+ Создать комнату</button>
+          </div>
+
+          <div class="online-card-block">
+            <span class="section-label">Открытые комнаты онлайн</span>
+            <div id="online-rooms-list" class="rooms-list">
+              <div class="empty-note">Нет открытых комнат — создайте первую!</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Waiting Room -->
+        <div id="online-waiting-view" hidden>
+          <div class="room-code-hero">
+            <div>
+              <span class="section-label">Код комнаты</span>
+              <div id="wait-room-code" class="wait-code">------</div>
+            </div>
+            <button id="btn-copy-invite" type="button" class="btn btn-compact btn-accent-outline">📋 Скопировать ссылку-приглашение</button>
+          </div>
+          <div id="wait-room-meta" class="hint-banner"></div>
+          <div id="wait-seats-list" class="seats-list"></div>
+          <div class="field">
+            <label for="wait-team-select">Ваш цвет команды</label>
+            <select id="wait-team-select">
+              <option value="0">Дофамин (Бирюзовый)</option>
+              <option value="1">Адреналин (Коралловый)</option>
+              <option value="2">Серотонин (Изумрудный)</option>
+              <option value="3">Ацетилхолин (Янтарный)</option>
+            </select>
+          </div>
+          <div class="lobby-actions">
+            <button id="btn-wait-ready" type="button" class="btn">✓ Готов</button>
+            <button id="btn-wait-start" type="button" class="btn btn-primary" hidden>🚀 Начать онлайн-бой</button>
+            <button id="btn-wait-leave" type="button" class="btn">Выйти из комнаты</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PROFILE, XP, LEADERBOARD & MATCH LOGS MODAL ==================== -->
+  <div id="profile-dialog" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="profile-title">
+    <div class="modal-card">
+      <div class="dialog-head">
+        <h2 id="profile-title">📊 Профиль, Рейтинг и Логи</h2>
+        <button type="button" class="btn btn-compact close-x" data-close-modal aria-label="Закрыть">✕</button>
+      </div>
+      <div class="tabs-bar" role="tablist">
+        <button type="button" class="ptab-btn active" data-ptab="stats">Мой профиль</button>
+        <button type="button" class="ptab-btn" data-ptab="leaderboard">Топ игроков</button>
+        <button type="button" class="ptab-btn" data-ptab="logs">История и логи</button>
+      </div>
+      <div class="dialog-body">
+        <div class="profile-pane" data-ppane="stats">
+          <div class="xp-card">
+            <div class="xp-head">
+              <strong id="prof-lvl-label">Уровень 1</strong>
+              <span id="prof-xp-label">0 / 120 XP</span>
+            </div>
+            <div class="xp-track"><div id="prof-xp-fill" class="xp-fill" style="width:0%"></div></div>
+          </div>
+          <div id="prof-stats-grid" class="stats-grid"></div>
+          <div class="settings-grid">
+            <div class="field">
+              <label for="prof-nickname">Публичный никнейм</label>
+              <input id="prof-nickname" type="text" maxlength="20" placeholder="Ваш никнейм" />
+            </div>
+            <div class="field">
+              <label for="prof-team">Любимый цвет отряда</label>
+              <select id="prof-team">
+                <option value="0">Дофамин (Бирюзовый)</option>
+                <option value="1">Адреналин (Коралловый)</option>
+                <option value="2">Серотонин (Изумрудный)</option>
+                <option value="3">Ацетилхолин (Янтарный)</option>
+              </select>
+            </div>
+          </div>
+          <button id="btn-save-profile" type="button" class="btn btn-primary btn-compact" style="align-self:flex-start">Сохранить профиль</button>
+          <div id="prof-save-msg" class="hint-banner" hidden></div>
+        </div>
+
+        <div class="profile-pane" data-ppane="leaderboard" hidden>
+          <div id="leaderboard-list" class="lb-list">
+            <div class="empty-note">Загрузка рейтинга...</div>
+          </div>
+        </div>
+
+        <div class="profile-pane" data-ppane="logs" hidden>
+          <div id="match-logs-list" class="logs-list">
+            <div class="empty-note">Загрузка истории боёв...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!--__CLOUD_CLIENT__-->
   <script>/*__INLINE_JS__*/</script>
 </body>
 </html>

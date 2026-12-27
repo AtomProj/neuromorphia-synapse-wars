@@ -1,10 +1,32 @@
 // ============================================================================
-// NEUROMORPHIA: SYNAPSE WARS — Config, Themes, Intuitive Weapons & Roles
+// NEUROMORPHIA: SYNAPSE WARS — Config, Seeded PRNG, Themes, 17 Weapons & Roles
 // ============================================================================
 
 const WORLD_WIDTH = 2000;
 const WORLD_HEIGHT = 1000;
 const FIXED_DT = 1 / 60;
+
+// Deterministic Mulberry32 PRNG for synchronized online multiplayer maps/turns
+function createRng(seed) {
+  let a = (Number(seed) || 1337) >>> 0;
+  return function rng() {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+let activeRng = Math.random;
+
+function setActiveRng(rngFn) {
+  activeRng = typeof rngFn === 'function' ? rngFn : Math.random;
+}
+
+function nextRand() {
+  return activeRng();
+}
 
 const VISUAL_THEMES = {
   biolum: {
@@ -128,7 +150,6 @@ const TEAM_PRESETS = [
   },
 ];
 
-// Unique Neuromorphia Neuron Specializations (passive perks per squad member!)
 const NEURON_ROLES = [
   { id: 'motor', icon: '⚡', label: 'Моторный', desc: '+20% скорость ходьбы и дальность прыжка' },
   { id: 'glial', icon: '🛡️', label: 'Глиальный', desc: '−18% получаемого урона (миелиновая броня)' },
@@ -251,7 +272,7 @@ const BIO_EVENTS = [
   },
 ];
 
-// 10 Clear, Instantly Recognizable Worms Weapons with Neuromorphia Bio-Tech Flavor!
+// 17 Iconic Worms-Style Weapons Reimagined for Neuromorphia!
 const WEAPONS = [
   {
     id: 'bazooka',
@@ -271,7 +292,27 @@ const WEAPONS = [
     maxSpeed: 980,
     retreatSec: 3.0,
     color: '#38f2d8',
-    desc: 'Импульсная ракета (как классическая Базука). Зажмите Огонь для силы. Учитывает ветер и проходит через Порталы!',
+    desc: 'Импульсная ракета (классическая Базука). Зажмите Огонь для силы. Учитывает ветер и проходит через Порталы!',
+  },
+  {
+    id: 'homing',
+    name: 'Самонаводящаяся ракета',
+    short: 'Самонаводка',
+    tag: 'Клик цели + Огонь',
+    icon: '🎯',
+    category: 'homing',
+    chargeable: true,
+    windAffected: false,
+    bounces: false,
+    ammo: 2,
+    damage: 48,
+    blastRadius: 52,
+    knockback: 450,
+    minSpeed: 260,
+    maxSpeed: 760,
+    retreatSec: 3.0,
+    color: '#38bdf8',
+    desc: 'Тапните по карте, чтобы поставить маяк, затем зажмите Огонь — после взлёта ракета сама наведётся на цель!',
   },
   {
     id: 'grenade',
@@ -300,7 +341,7 @@ const WEAPONS = [
     name: 'Кластерная бомба',
     short: 'Кластер',
     tag: '5 осколков',
-    icon: '💥',
+    icon: '🎇',
     category: 'cluster',
     chargeable: true,
     windAffected: false,
@@ -321,10 +362,35 @@ const WEAPONS = [
     desc: 'При взрыве рассыпается на 5 заряженных везикул, накрывая большую площадь.',
   },
   {
+    id: 'banana',
+    name: 'Сверх-Кластер (Банан)',
+    short: 'Сверх-Кластер',
+    tag: '6 мощных бомб',
+    icon: '🍌',
+    category: 'banana',
+    chargeable: true,
+    windAffected: false,
+    bounces: true,
+    bounciness: 0.78,
+    hasFuse: true,
+    ammo: 1,
+    damage: 50,
+    blastRadius: 62,
+    subCount: 6,
+    subDamage: 42,
+    subRadius: 50,
+    knockback: 540,
+    minSpeed: 210,
+    maxSpeed: 840,
+    retreatSec: 3.5,
+    color: '#facc15',
+    desc: 'Легендарный аналог Банановой бомбы! Прыгает по склонам и выпускает 6 разрушительных суб-снарядов.',
+  },
+  {
     id: 'shotgun',
     name: 'Био-Дробовик ×2',
     short: 'Дробовик',
-    tag: '2 выстрела',
+    tag: '2 точных выстрела',
     icon: '🔫',
     category: 'hitscan',
     chargeable: false,
@@ -339,11 +405,45 @@ const WEAPONS = [
     desc: 'Два точных мгновенных разряда за ход без влияния ветра! Идеально сталкивает врагов в ликвор.',
   },
   {
+    id: 'bat',
+    name: 'Бита-Толчок',
+    short: 'Бита',
+    tag: 'Удар в ликвор',
+    icon: '🏏',
+    category: 'melee',
+    chargeable: false,
+    windAffected: false,
+    ammo: Infinity,
+    damage: 32,
+    blastRadius: 18,
+    knockback: 690,
+    retreatSec: 3.0,
+    color: '#fbbf24',
+    desc: 'Мощнейший удар вблизи! Отправляет соседних нейронов в полёт прямо в ликвор.',
+  },
+  {
+    id: 'flamethrower',
+    name: 'Плазмомёт',
+    short: 'Плазмомёт',
+    tag: '12 огненных капель',
+    icon: '🔥',
+    category: 'flamethrower',
+    chargeable: false,
+    windAffected: true,
+    ammo: 2,
+    damage: 14,
+    blastRadius: 24,
+    knockback: 260,
+    retreatSec: 3.0,
+    color: '#fb7165',
+    desc: 'Выпускает струю из 12 горящих капель плазмы, прожигающих кору и сдвигающих противников.',
+  },
+  {
     id: 'mine',
     name: 'Нейро-Мина',
     short: 'Мина',
-    tag: 'Ловушка',
-    icon: '🧨',
+    tag: 'Ловушка под ноги',
+    icon: '🚨',
     category: 'mine',
     chargeable: false,
     ammo: 2,
@@ -355,10 +455,43 @@ const WEAPONS = [
     desc: 'Кладётся под ноги (4.5 сек на отход). Детонирует при приближении любого нейрона.',
   },
   {
+    id: 'dynamite',
+    name: 'Нейро-Динамит',
+    short: 'Динамит',
+    tag: '75 урона · 5с',
+    icon: '🧨',
+    category: 'dynamite',
+    chargeable: false,
+    ammo: 2,
+    damage: 75,
+    blastRadius: 82,
+    knockback: 640,
+    retreatSec: 5.0,
+    color: '#ef4444',
+    desc: 'Сбрасывается прямо под ноги с фитилём 5 секунд — колоссальный урон и глубочайший кратер!',
+  },
+  {
+    id: 'sheep',
+    name: 'Бегущий Импульс (Овца)',
+    short: 'Овца',
+    tag: 'Бежит по холмам',
+    icon: '🐑',
+    category: 'sheep',
+    chargeable: false,
+    windAffected: false,
+    ammo: 2,
+    damage: 68,
+    blastRadius: 76,
+    knockback: 580,
+    retreatSec: 2.0,
+    color: '#f0abfc',
+    desc: 'Знаменитая Овца из Worms! Бежит по кочкам, отскакивает от стен; нажмите Пробел/Огонь ещё раз для подрыва (или 6 сек).',
+  },
+  {
     id: 'airstrike',
     name: 'Авиаудар (Шторм)',
     short: 'Авиаудар',
-    tag: 'Клик по карте',
+    tag: '5 ракет сверху',
     icon: '✈️',
     category: 'target',
     chargeable: false,
@@ -370,7 +503,21 @@ const WEAPONS = [
     knockback: 380,
     retreatSec: 2.0,
     color: '#60a5fa',
-    desc: 'Нажмите на нужную точку карты: 5 зарядов обрушатся сверху. Не пробивает потолок пещер.',
+    desc: 'Тапните по нужной точке карты: 5 зарядов обрушатся сверху. Не пробивает потолок пещер.',
+  },
+  {
+    id: 'girder',
+    name: 'Мост-Миелин',
+    short: 'Мост',
+    tag: 'Построить балку',
+    icon: '🧱',
+    category: 'girder',
+    chargeable: false,
+    windAffected: false,
+    ammo: 3,
+    retreatSec: 0,
+    color: '#99f6e4',
+    desc: 'Поверните наклон (▲/▼ или W/S) и тапните по карте, чтобы возвести защитную стену или мост! Не тратит выстрел.',
   },
   {
     id: 'rope',
@@ -380,7 +527,7 @@ const WEAPONS = [
     icon: '🪝',
     category: 'utility_rope',
     chargeable: false,
-    ammo: 4,
+    ammo: 5,
     retreatSec: 0,
     color: '#a7f3d0',
     desc: 'Как Ninja Rope! Цепляется за кору: раскачивайтесь (◀ ▶), подтягивайтесь (▲ ▼), прыгайте для отрыва. Не тратит выстрел!',
@@ -389,7 +536,7 @@ const WEAPONS = [
     id: 'drill',
     name: 'Бур-Туннель',
     short: 'Бур',
-    tag: 'Прорыть ход',
+    tag: 'Прорыть туннель',
     icon: '🕳️',
     category: 'drill',
     chargeable: false,
@@ -404,7 +551,7 @@ const WEAPONS = [
     id: 'supernova',
     name: 'Святая Сверхновая',
     short: 'Сверхновая',
-    tag: 'Мега-взрыв!',
+    tag: 'Святая бомба',
     icon: '✨',
     category: 'supernova',
     chargeable: true,
@@ -432,7 +579,7 @@ const WEAPONS = [
     ammo: 2,
     retreatSec: 0,
     color: '#67e8f9',
-    desc: 'Нажмите в любую свободную точку на карте — нейрон мгновенно перенесётся туда.',
+    desc: 'Тапните в любую свободную точку на карте — нейрон мгновенно перенесётся туда.',
   },
 ];
 
@@ -489,13 +636,13 @@ const DEFAULT_SETTINGS = {
   playerTeamIndex: 0,
   playerTeamName: 'Дофамин',
   startingHp: 100,
-  turnTime: 35,
+  turnTime: 35, // 0 = unlimited
   mapType: 'cortex',
   windMode: 'normal',
   gravityMode: 'normal',
   suddenDeathSec: 180,
   fallDamage: true,
-  synapseFeatures: true, // Synapse Nodes + Portals + Roles + Bio-Events + Overdrive
+  synapseFeatures: true,
   crateFrequency: 'normal',
   theme: 'biolum',
   graphicsPreset: 'high',
@@ -512,7 +659,7 @@ const DEFAULT_SETTINGS = {
 
 function loadSettings() {
   try {
-    const raw = localStorage.getItem('neuromorphia_sw_settings_v2');
+    const raw = localStorage.getItem('neuromorphia_sw_settings_v3');
     if (!raw) return { ...DEFAULT_SETTINGS };
     const parsed = JSON.parse(raw);
     return { ...DEFAULT_SETTINGS, ...parsed };
@@ -523,7 +670,7 @@ function loadSettings() {
 
 function saveSettings(settings) {
   try {
-    localStorage.setItem('neuromorphia_sw_settings_v2', JSON.stringify(settings));
+    localStorage.setItem('neuromorphia_sw_settings_v3', JSON.stringify(settings));
   } catch {}
 }
 
@@ -536,7 +683,7 @@ function lerp(a, b, t) {
 }
 
 function randRange(min, max) {
-  return min + Math.random() * (max - min);
+  return min + nextRand() * (max - min);
 }
 
 function dist(x1, y1, x2, y2) {

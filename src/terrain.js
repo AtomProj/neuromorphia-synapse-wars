@@ -1,5 +1,5 @@
 // ============================================================================
-// SYNAPSE WARS — Detailed Destructible Cortical Terrain (Gray/White Matter)
+// NEUROMORPHIA: SYNAPSE WARS — Deterministic Destructible Cortical Terrain
 // ============================================================================
 
 class CorticalTerrain {
@@ -13,7 +13,7 @@ class CorticalTerrain {
     this.ctx = this.canvas.getContext('2d', { willReadFrequently: false });
     this.mapType = 'cortex';
     this.isCavern = false;
-    this.seed = Math.random() * 10000;
+    this.seed = 1337;
   }
 
   _hash(n) {
@@ -40,14 +40,15 @@ class CorticalTerrain {
     return val;
   }
 
-  generate(mapType, theme) {
+  generate(mapType, theme, rngFn = null) {
+    const r = typeof rngFn === 'function' ? rngFn : nextRand;
     if (mapType === 'random') {
       const types = ['cortex', 'bridges', 'cavern', 'islands'];
-      mapType = types[Math.floor(Math.random() * types.length)];
+      mapType = types[Math.floor(r() * types.length)];
     }
     this.mapType = mapType;
     this.isCavern = mapType === 'cavern';
-    this.seed = Math.random() * 99999;
+    this.seed = r() * 99999;
     this.mask.fill(0);
 
     const W = this.width;
@@ -55,9 +56,8 @@ class CorticalTerrain {
     const marginX = 90;
 
     if (mapType === 'training') {
-      // Smooth continuous Firing Range: plateau -> gentle hill -> central arch ridge -> channel -> far island
       for (let x = 80; x < W - 80; x++) {
-        if (x >= 1220 && x < 1450) continue; // Liquid gap to far island
+        if (x >= 1220 && x < 1450) continue;
         let topY = 620;
         if (x < 440) {
           topY = 620 + Math.sin((x - 80) * 0.014) * 10;
@@ -82,7 +82,6 @@ class CorticalTerrain {
       this._carveEllipseMask(1030, 335, 155, 34, 1);
       this._carveEllipseMask(1030, 595, 62, 42, 0);
     } else if (mapType === 'cortex') {
-      // Classic Worms rolling cortical gyri & sulci with smooth walkable ridges
       for (let x = marginX; x < W - marginX; x++) {
         const nx = (x - marginX) / (W - marginX * 2);
         const edgeFade = Math.sin(nx * Math.PI);
@@ -97,17 +96,17 @@ class CorticalTerrain {
           this.mask[y * W + x] = 1;
         }
       }
-      const cavities = 2 + Math.floor(Math.random() * 2);
+      const cavities = 2 + Math.floor(r() * 2);
       for (let i = 0; i < cavities; i++) {
-        const cx = 370 + i * ((W - 740) / Math.max(1, cavities - 1)) + randRange(-80, 80);
-        const cy = randRange(590, 740);
-        this._carveEllipseMask(cx, cy, randRange(78, 128), randRange(46, 72), 0);
+        const cx = 370 + i * ((W - 740) / Math.max(1, cavities - 1)) + (r() * 160 - 80);
+        const cy = 590 + r() * 150;
+        this._carveEllipseMask(cx, cy, 78 + r() * 50, 46 + r() * 26, 0);
       }
     } else if (mapType === 'bridges') {
       const pillars = [310, 740, 1260, 1690];
       for (const px of pillars) {
-        const topY = randRange(340, 440);
-        const baseW = randRange(125, 165);
+        const topY = 340 + r() * 100;
+        const baseW = 125 + r() * 40;
         for (let y = Math.floor(topY); y < H - 35; y++) {
           const t = (y - topY) / (H - topY);
           const halfW = baseW * (0.68 + t * 0.45) + Math.sin(y * 0.03 + px) * 16;
@@ -178,7 +177,7 @@ class CorticalTerrain {
       }
     }
 
-    this.renderVisual(theme);
+    this.renderVisual(theme, r);
   }
 
   _carveEllipseMask(cx, cy, rx, ry, fillVal) {
@@ -200,8 +199,63 @@ class CorticalTerrain {
     }
   }
 
-  // Build richly detailed histological brain tissue (Gray Matter cortex, White Matter tracts, capillaries & glial villi)
-  renderVisual(theme) {
+  // Construct a solid destructible ribbed bioluminescent myelin bridge (Girder weapon!)
+  buildGirder(cx, cy, angle, length = 148, thickness = 18, theme = VISUAL_THEMES.biolum) {
+    const W = this.width;
+    const H = this.height;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const halfL = length * 0.5;
+    const halfT = thickness * 0.5;
+    const bound = Math.ceil(halfL + halfT + 4);
+    const x0 = clamp(Math.floor(cx - bound), 1, W - 2);
+    const x1 = clamp(Math.ceil(cx + bound), 1, W - 2);
+    const y0 = clamp(Math.floor(cy - bound), 1, H - 2);
+    const y1 = clamp(Math.ceil(cy + bound), 1, H - 2);
+
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const dx = x - cx;
+        const dy = y - cy;
+        const lx = dx * cos + dy * sin;
+        const ly = -dx * sin + dy * cos;
+        if (Math.abs(lx) <= halfL && Math.abs(ly) <= halfT) {
+          this.mask[y * W + x] = 1;
+        }
+      }
+    }
+
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    const grad = ctx.createLinearGradient(0, -halfT, 0, halfT);
+    grad.addColorStop(0, '#99f6e4');
+    grad.addColorStop(0.28, '#2dd4bf');
+    grad.addColorStop(0.75, '#0f5c57');
+    grad.addColorStop(1, theme.tissueCore);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(-halfL, -halfT, length, thickness, 6);
+    ctx.fill();
+    ctx.strokeStyle = '#ecfeff';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Ribbed myelin segments
+    ctx.strokeStyle = 'rgba(236, 254, 255, 0.45)';
+    ctx.lineWidth = 1.4;
+    for (let sx = -halfL + 16; sx < halfL - 10; sx += 18) {
+      ctx.beginPath();
+      ctx.moveTo(sx, -halfT + 2);
+      ctx.lineTo(sx, halfT - 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  renderVisual(theme, rngFn = null) {
+    const r = typeof rngFn === 'function' ? rngFn : createRng(Math.floor(this.seed * 100) + 17);
     const W = this.width;
     const H = this.height;
     const ctx = this.ctx;
@@ -226,12 +280,10 @@ class CorticalTerrain {
     const cEdge = hexToRgb(theme.membraneEdge);
     const cGlow = hexToRgb(theme.membraneGlow);
 
-    // 2-pass 2D Chamfer distance transform for seamless isotropic depth & subsurface lighting
     const distMap = new Uint16Array(W * H);
     const INF = 2500;
-    for (let i = 0; i < W * H; i++) {
-      distMap[i] = this.mask[i] ? INF : 0;
-    }
+    for (let i = 0; i < W * H; i++) distMap[i] = this.mask[i] ? INF : 0;
+
     for (let y = 1; y < H - 1; y++) {
       const row = y * W;
       const up = row - W;
@@ -269,7 +321,6 @@ class CorticalTerrain {
       }
     }
 
-    // Collect top surface points for delicate pia-mater micro-villi & highlight sheen
     const topEdgePoints = [];
 
     for (let y = 0; y < H; y++) {
@@ -299,66 +350,59 @@ class CorticalTerrain {
           continue;
         }
 
-        // Layered histological texture: gray matter granular cortex vs white matter fibrous nerve tracts
         const tractWave =
           Math.sin((x * 0.022 + Math.sin(y * 0.018) * 3.1) * 1.5) * 0.55 +
-          Math.cos((y * 0.045 - Math.sin(x * 0.014) * 2.2)) * 0.45;
-        const fineCell =
-          Math.sin(x * 0.14 + y * 0.09) * Math.cos(y * 0.13 - x * 0.07);
+          Math.cos(y * 0.045 - Math.sin(x * 0.014) * 2.2) * 0.45;
+        const fineCell = Math.sin(x * 0.14 + y * 0.09) * Math.cos(y * 0.13 - x * 0.07);
         const grain = (((x * 374761 + y * 668265) ^ (x * y)) & 255) / 255 - 0.5;
 
-        let r, g, b;
+        let cr, cg, cb;
         if (depth <= 19) {
-          // Outer Gray Matter Cortex (lush, softly glowing)
           const t = depth / 19;
-          r = lerp(cOuter[0], cMid[0], t);
-          g = lerp(cOuter[1], cMid[1], t);
-          b = lerp(cOuter[2], cMid[2], t);
+          cr = lerp(cOuter[0], cMid[0], t);
+          cg = lerp(cOuter[1], cMid[1], t);
+          cb = lerp(cOuter[2], cMid[2], t);
         } else if (depth <= 25) {
-          // Subtle pale Myelin Boundary (Gennari stripe!)
           const t = Math.sin(((depth - 19) / 6) * Math.PI);
-          r = lerp(cMid[0], cOuter[0], t * 0.25);
-          g = lerp(cMid[1], cOuter[1], t * 0.25);
-          b = lerp(cMid[2], cOuter[2], t * 0.25);
+          cr = lerp(cMid[0], cOuter[0], t * 0.25);
+          cg = lerp(cMid[1], cOuter[1], t * 0.25);
+          cb = lerp(cMid[2], cOuter[2], t * 0.25);
         } else if (depth <= 82) {
           const t = (depth - 25) / 57;
-          r = lerp(cMid[0], cDeep[0], t);
-          g = lerp(cMid[1], cDeep[1], t);
-          b = lerp(cMid[2], cDeep[2], t);
+          cr = lerp(cMid[0], cDeep[0], t);
+          cg = lerp(cMid[1], cDeep[1], t);
+          cb = lerp(cMid[2], cDeep[2], t);
         } else {
           const t = clamp((depth - 82) / 130, 0, 1);
-          r = lerp(cDeep[0], cCore[0], t);
-          g = lerp(cDeep[1], cCore[1], t);
-          b = lerp(cDeep[2], cCore[2], t);
+          cr = lerp(cDeep[0], cCore[0], t);
+          cg = lerp(cDeep[1], cCore[1], t);
+          cb = lerp(cDeep[2], cCore[2], t);
         }
 
-        // Top-lit directional ambient shading boost
         const lightBias = y > 8 && this.mask[(y - 8) * W + x] === 0 ? 15 : 0;
         const mod = tractWave * 13 + fineCell * 5 + grain * 8 + lightBias;
-        data[p] = clamp(r + mod, 0, 255);
-        data[p + 1] = clamp(g + mod * 0.82, 0, 255);
-        data[p + 2] = clamp(b + mod * 0.78, 0, 255);
+        data[p] = clamp(cr + mod, 0, 255);
+        data[p + 1] = clamp(cg + mod * 0.82, 0, 255);
+        data[p + 2] = clamp(cb + mod * 0.78, 0, 255);
         data[p + 3] = 255;
       }
     }
     ctx.putImageData(img, 0, 0);
 
-    // Overlay branching vascular capillaries, myelin fiber bundles, and cellular alveoli clipped to tissue
     ctx.save();
     ctx.globalCompositeOperation = 'source-atop';
 
-    // 1. Flowing deep white-matter myelin tracts (broad soft curved bands)
     ctx.lineCap = 'round';
     for (let i = 0; i < 36; i++) {
-      let tx = randRange(40, W - 40);
-      let ty = randRange(220, H - 40);
-      let ang = randRange(-0.5, 0.5);
+      let tx = 40 + r() * (W - 80);
+      let ty = 220 + r() * (H - 260);
+      let ang = r() - 0.5;
       ctx.strokeStyle = i % 2 === 0 ? 'rgba(255, 225, 205, 0.07)' : 'rgba(10, 4, 10, 0.12)';
-      ctx.lineWidth = randRange(5, 14);
+      ctx.lineWidth = 5 + r() * 9;
       ctx.beginPath();
       ctx.moveTo(tx, ty);
       for (let s = 0; s < 12; s++) {
-        ang += randRange(-0.28, 0.28);
+        ang += (r() - 0.5) * 0.56;
         tx += Math.cos(ang) * 28;
         ty += Math.sin(ang) * 22;
         ctx.lineTo(tx, ty);
@@ -366,28 +410,26 @@ class CorticalTerrain {
       ctx.stroke();
     }
 
-    // 2. Fine branching cortical capillaries (arterioles + forked sub-branches)
     for (let i = 0; i < 54; i++) {
-      let vx = randRange(60, W - 60);
-      let vy = randRange(150, H - 55);
-      let ang = randRange(-Math.PI, Math.PI);
-      const baseW = randRange(1.6, 3.0);
+      let vx = 60 + r() * (W - 120);
+      let vy = 150 + r() * (H - 205);
+      let ang = (r() - 0.5) * Math.PI * 2;
+      const baseW = 1.6 + r() * 1.4;
       ctx.strokeStyle = theme.veinColor;
       ctx.lineWidth = baseW;
       ctx.beginPath();
       ctx.moveTo(vx, vy);
-      const steps = 8 + Math.floor(Math.random() * 10);
+      const steps = 8 + Math.floor(r() * 10);
       for (let s = 0; s < steps; s++) {
-        ang += randRange(-0.45, 0.45);
-        const nx = vx + Math.cos(ang) * randRange(15, 26);
-        const ny = vy + Math.sin(ang) * randRange(15, 26);
+        ang += (r() - 0.5) * 0.9;
+        const nx = vx + Math.cos(ang) * (15 + r() * 11);
+        const ny = vy + Math.sin(ang) * (15 + r() * 11);
         ctx.lineTo(nx, ny);
-        // Fork delicate capillary twig
         if (s > 2 && s % 3 === 0) {
           ctx.stroke();
           ctx.beginPath();
           ctx.lineWidth = baseW * 0.52;
-          const bAng = ang + (Math.random() < 0.5 ? 0.65 : -0.65);
+          const bAng = ang + (r() < 0.5 ? 0.65 : -0.65);
           ctx.moveTo(nx, ny);
           ctx.lineTo(nx + Math.cos(bAng) * 16, ny + Math.sin(bAng) * 16);
           ctx.lineTo(nx + Math.cos(bAng + 0.3) * 28, ny + Math.sin(bAng + 0.3) * 28);
@@ -402,23 +444,21 @@ class CorticalTerrain {
       ctx.stroke();
     }
 
-    // 3. Embedded glial micro-chambers & translucent neural cells in tissue cross-section
     for (let i = 0; i < 190; i++) {
-      const cx = randRange(60, W - 60);
-      const cy = randRange(130, H - 50);
-      const r = randRange(2.2, 8.5);
+      const cx = 60 + r() * (W - 120);
+      const cy = 130 + r() * (H - 180);
+      const rad = 2.2 + r() * 6.3;
       ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 228, 210, 0.11)' : 'rgba(12, 4, 8, 0.18)';
       ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
       ctx.fill();
-      if (i % 5 === 0 && r > 4.5) {
+      if (i % 5 === 0 && rad > 4.5) {
         ctx.strokeStyle = 'rgba(255, 218, 195, 0.14)';
         ctx.lineWidth = 0.9;
         ctx.stroke();
       }
     }
 
-    // 4. Subtle glossy rim sheen along walkable top ridges
     ctx.strokeStyle = theme.membraneEdge;
     ctx.globalAlpha = 0.35;
     ctx.lineWidth = 2.2;
@@ -485,6 +525,66 @@ class CorticalTerrain {
     return pixelsRemoved;
   }
 
+  buildGirder(cx, cy, angle, length, thickness, theme) {
+    const W = this.width;
+    const H = this.height;
+    const halfL = length * 0.5;
+    const halfT = thickness * 0.5;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const bound = Math.ceil(Math.hypot(halfL, halfT) + 4);
+    const x0 = clamp(Math.floor(cx - bound), 0, W - 1);
+    const x1 = clamp(Math.ceil(cx + bound), 0, W - 1);
+    const y0 = clamp(Math.floor(cy - bound), 0, H - 1);
+    const y1 = clamp(Math.ceil(cy + bound), 0, H - 1);
+
+    let added = 0;
+    for (let y = y0; y <= y1; y++) {
+      const dy = y - cy;
+      const row = y * W;
+      for (let x = x0; x <= x1; x++) {
+        const dx = x - cx;
+        const lx = dx * cos + dy * sin;
+        const ly = -dx * sin + dy * cos;
+        if (Math.abs(lx) <= halfL && Math.abs(ly) <= halfT) {
+          if (this.mask[row + x] === 0) {
+            this.mask[row + x] = 1;
+            added++;
+          }
+        }
+      }
+    }
+
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    const grad = ctx.createLinearGradient(0, -halfT, 0, halfT);
+    grad.addColorStop(0, '#99f6e4');
+    grad.addColorStop(0.25, '#2dd4bf');
+    grad.addColorStop(0.65, '#0f766e');
+    grad.addColorStop(1, '#115e59');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(-halfL, -halfT, length, thickness, 6);
+    ctx.fill();
+    ctx.strokeStyle = theme?.membraneEdge || '#ecfeff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Organic myelin sheath rings along the bridge
+    ctx.strokeStyle = 'rgba(236, 254, 255, 0.42)';
+    ctx.lineWidth = 1.6;
+    for (let rx = -halfL + 22; rx < halfL - 12; rx += 26) {
+      ctx.beginPath();
+      ctx.moveTo(rx, -halfT + 2);
+      ctx.lineTo(rx, halfT - 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return added;
+  }
+
   getSurfaceNormal(x, y) {
     let nx = 0;
     let ny = 0;
@@ -541,7 +641,8 @@ class CorticalTerrain {
     return 300;
   }
 
-  findSpawnPoints(count, waterLevel) {
+  findSpawnPoints(count, waterLevel, rngFn = null) {
+    const r = typeof rngFn === 'function' ? rngFn : nextRand;
     const candidates = [];
     const stepX = 24;
     for (let x = 130; x < this.width - 130; x += stepX) {
@@ -575,7 +676,7 @@ class CorticalTerrain {
     }
 
     const chosen = [];
-    const first = candidates[Math.floor(Math.random() * candidates.length)];
+    const first = candidates[Math.floor(r() * candidates.length)];
     chosen.push(first);
     while (chosen.length < count) {
       let best = null;
@@ -586,7 +687,7 @@ class CorticalTerrain {
           const d = Math.hypot(c.x - ch.x, c.y - ch.y);
           if (d < minD) minD = d;
         }
-        const score = minD + randRange(0, 45);
+        const score = minD + r() * 45;
         if (score > bestMinDist) {
           bestMinDist = score;
           best = c;
@@ -598,12 +699,13 @@ class CorticalTerrain {
     return chosen;
   }
 
-  findSynapseNodePoints(count, waterLevel) {
+  findSynapseNodePoints(count, waterLevel, rngFn = null) {
+    const r = typeof rngFn === 'function' ? rngFn : nextRand;
     const spots = [];
     const margin = 220;
     const tries = 240;
     for (let t = 0; t < tries && spots.length < count; t++) {
-      const x = Math.floor(randRange(margin, this.width - margin));
+      const x = Math.floor(margin + r() * (this.width - margin * 2));
       let foundY = -1;
       for (let y = this.isCavern ? 180 : 90; y < waterLevel - 65; y++) {
         if (this.isSolid(x, y) && !this.isSolid(x, y - 10)) {

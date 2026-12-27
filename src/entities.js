@@ -1,5 +1,5 @@
 // ============================================================================
-// NEUROMORPHIA: SYNAPSE WARS — Neurons (Worms Idle AI & Roles), Portals & FX
+// NEUROMORPHIA: SYNAPSE WARS — Sleek Neurons, Running Sheep, New Weapons & FX
 // ============================================================================
 
 class Neuron {
@@ -8,18 +8,19 @@ class Neuron {
     this.name = name;
     this.teamIndex = teamIndex;
     this.team = team;
+    this.side = team.side || `team_${teamIndex}`;
     this.x = x;
     this.y = y;
     this.vx = 0;
     this.vy = 0;
-    this.radius = 13.5;
+    this.radius = 14;
     this.hp = hp;
     this.maxHp = hp;
     this.alive = true;
     this.dying = false;
     this.deathTimer = 0;
     this.isTargetDummy = isTargetDummy;
-    this.role = role || NEURON_ROLES[Math.floor(Math.random() * NEURON_ROLES.length)];
+    this.role = role || NEURON_ROLES[Math.floor(nextRand() * NEURON_ROLES.length)];
     this.facing = isTargetDummy ? -1 : 1;
     this.aimAngle = this.facing === 1 ? -0.42 : Math.PI + 0.42;
     this.grounded = false;
@@ -35,8 +36,9 @@ class Neuron {
     this.squashY = 1;
     this.isWalking = false;
     this.stepSoundAcc = 0;
+    this.batSwingTimer = 0;
 
-    // Worms-style Living Idle Behavior Machine!
+    // Worms-style Living Idle Behavior Machine
     this.idleAction = 'none'; // none | thinking | nibbling | looking | stretch | dozing
     this.idleTimer = randRange(2.2, 5.5);
     this.idleDuration = 0;
@@ -44,38 +46,34 @@ class Neuron {
     this.nibbleCrumbAcc = 0;
     this.dangerPanic = false;
 
-    // Procedural organic animation state
-    this.walkPhase = Math.random() * Math.PI * 2;
-    this.breathPhase = Math.random() * Math.PI * 2;
+    // Smooth modern animation state
+    this.walkPhase = nextRand() * Math.PI * 2;
+    this.breathPhase = nextRand() * Math.PI * 2;
     this.blinkTimer = randRange(1.5, 4.5);
     this.blinkDur = 0;
     this.hurtFlash = 0;
     this.emotion = 'normal';
     this.speech = null;
 
-    // 8 branching organic dendrites
-    this.dendrites = Array.from({ length: 8 }, (_, i) => ({
-      baseAngle: (i / 8) * Math.PI * 2 + randRange(-0.14, 0.14),
-      length: randRange(11, 18),
-      forkLen: randRange(5.5, 8.8),
-      forkDir: i % 2 === 0 ? 0.55 : -0.55,
-      phase: randRange(0, Math.PI * 2),
-      speed: randRange(2.3, 4.2),
-      isFoot: i >= 4 && i <= 6,
-      pulsePhase: Math.random() * Math.PI * 2,
-    }));
+    // 3 sleek flowing crown/back ribbon filaments (replaces spidery legs!)
+    this.filaments = [
+      { angle: -Math.PI * 0.56, len: 21, phase: randRange(0, Math.PI * 2), speed: 2.3, width: 3.6 },
+      { angle: -Math.PI * 0.78, len: 18, phase: randRange(0, Math.PI * 2), speed: 2.7, width: 3.0 },
+      { angle: -Math.PI * 0.34, len: 15, phase: randRange(0, Math.PI * 2), speed: 3.1, width: 2.6 },
+    ];
 
+    // Orbiting micro-synapse sparks inside the glass soma
     this.organelles = Array.from({ length: 4 }, () => ({
       ang: randRange(0, Math.PI * 2),
-      dist: randRange(3, 7.5),
-      r: randRange(1.2, 2.2),
-      spd: randRange(0.7, 1.5),
+      dist: randRange(4, 8.2),
+      r: randRange(1.1, 2.0),
+      spd: randRange(0.8, 1.8),
     }));
 
-    // Trailing myelinated axon tail
-    this.tail = Array.from({ length: 5 }, (_, i) => ({
-      x: x - this.facing * (i + 1) * 5,
-      y: y + i * 2,
+    // Fluid tapered myelinated energy-axon tail
+    this.tail = Array.from({ length: 6 }, (_, i) => ({
+      x: x - this.facing * (i + 1) * 4.5,
+      y: y + i * 1.5,
     }));
 
     this.rope = {
@@ -119,9 +117,8 @@ class Neuron {
     }
   }
 
-  damage(amount, game) {
+  damage(amount, game, attacker = null) {
     if (!this.alive || this.dying) return;
-    // Glial role armor perk (-18% damage)!
     const armorMult = !this.isTargetDummy && this.role && this.role.id === 'glial' ? 0.82 : 1.0;
     const dmg = Math.max(1, Math.round(amount * armorMult));
     this.hp = Math.max(0, this.hp - dmg);
@@ -131,7 +128,11 @@ class Neuron {
     this.squashX = 1.28;
     this.squashY = 0.76;
     const tag = armorMult < 1 ? `-${dmg} 🛡️` : `-${dmg}`;
-    game.particles.spawnDamageText(this.x, this.y - 28, tag, '#ff786e');
+    game.particles.spawnDamageText(this.x, this.y - 30, tag, '#ff786e');
+
+    if (attacker && this.side !== attacker.side) {
+      game.recordTurnDamage(dmg, attacker);
+    }
 
     if (this.isTargetDummy) {
       game.onTrainingTargetHit(this, dmg);
@@ -142,6 +143,9 @@ class Neuron {
       this.dying = true;
       this.deathTimer = this.isTargetDummy ? 0.45 : 1.05;
       this.rope.active = false;
+      if (attacker && this.side !== attacker.side) {
+        game.recordTurnKill(attacker);
+      }
       this.say(
         this.isTargetDummy
           ? '🎯 Мишень поражена!'
@@ -157,13 +161,14 @@ class Neuron {
     if (healed <= 0) return;
     this.hp += healed;
     this.emotion = 'happy';
-    game.particles.spawnDamageText(this.x, this.y - 28, `+${healed} HP`, '#4ade80');
+    game.particles.spawnDamageText(this.x, this.y - 30, `+${healed} HP`, '#4ade80');
   }
 
   update(dt, game, input = null) {
-    this.breathPhase += dt * 3.1;
+    this.breathPhase += dt * 3.0;
     if (this.hurtFlash > 0) this.hurtFlash = Math.max(0, this.hurtFlash - dt);
     if (this.portalCooldown > 0) this.portalCooldown = Math.max(0, this.portalCooldown - dt);
+    if (this.batSwingTimer > 0) this.batSwingTimer = Math.max(0, this.batSwingTimer - dt);
 
     this.squashX = lerp(this.squashX, 1, 1 - Math.exp(-dt * 14));
     this.squashY = lerp(this.squashY, 1, 1 - Math.exp(-dt * 14));
@@ -203,12 +208,20 @@ class Neuron {
 
     this._updateTail(dt);
 
-    // Check reactive danger panic (incoming projectile or ticking mine nearby!)
+    // Reactive danger panic (incoming projectile, sheep, or ticking mine nearby!)
     this.dangerPanic = false;
     for (const p of game.projectiles) {
-      if (p.alive && Math.hypot(p.x - this.x, p.y - this.y) < 165) {
+      if (p.alive && p.type !== 'flame' && Math.hypot(p.x - this.x, p.y - this.y) < 165) {
         this.dangerPanic = true;
         break;
+      }
+    }
+    if (!this.dangerPanic && game.sheeps) {
+      for (const sh of game.sheeps) {
+        if (sh.alive && Math.hypot(sh.x - this.x, sh.y - this.y) < 150) {
+          this.dangerPanic = true;
+          break;
+        }
       }
     }
     if (!this.dangerPanic) {
@@ -220,13 +233,12 @@ class Neuron {
       }
     }
 
-    // Contextual emotions
     if (this.hurtFlash > 0.05) this.emotion = 'hurt';
     else if (this.vy > 240 || this.tumbling || this.dangerPanic) this.emotion = 'panic';
     else if (input && input.charging) this.emotion = 'aiming';
     else this.emotion = 'normal';
 
-    // --- WORMS-STYLE IDLE BEHAVIORS (thinking, nibbling cortex, looking, stretching, dozing!) ---
+    // --- WORMS-STYLE IDLE BEHAVIORS ---
     const isBusy =
       !this.grounded ||
       this.tumbling ||
@@ -245,7 +257,7 @@ class Neuron {
         const pool = isCurrent
           ? ['thinking', 'looking', 'stretch', 'nibbling']
           : ['thinking', 'nibbling', 'looking', 'stretch', 'dozing'];
-        this.idleAction = pool[Math.floor(Math.random() * pool.length)];
+        this.idleAction = pool[Math.floor(nextRand() * pool.length)];
         this.idleDuration = randRange(2.4, 4.4);
         this.idlePhase = 0;
         this.nibbleCrumbAcc = 0;
@@ -256,18 +268,17 @@ class Neuron {
         }
       } else if (this.idleAction !== 'none') {
         this.idleDuration -= dt;
-        // Cute cortical tissue crumbs when nibbling the ground!
         if (this.idleAction === 'nibbling') {
           this.nibbleCrumbAcc += dt;
           if (this.nibbleCrumbAcc >= 0.28) {
             this.nibbleCrumbAcc = 0;
             game.particles.spawnSpark(
               this.x + this.facing * 10,
-              this.y + 8,
+              this.y + 9,
               this.facing * randRange(12, 34),
               -randRange(28, 56),
               game.theme.tissueOuter,
-              2.3,
+              2.2,
               0.42
             );
           }
@@ -333,7 +344,6 @@ class Neuron {
       return;
     }
 
-    // Unstick safety
     if (this._collidesTerrain(terrain, this.x, this.y)) {
       for (let lift = 1; lift <= 8; lift++) {
         if (!this._collidesTerrain(terrain, this.x, this.y - lift)) {
@@ -356,7 +366,7 @@ class Neuron {
         }
 
         const roleSpeedMult = !this.isTargetDummy && this.role && this.role.id === 'motor' ? 1.2 : 1.0;
-        const walkSpeed = 130 * roleSpeedMult;
+        const walkSpeed = 132 * roleSpeedMult;
         const totalMove = moveDir * walkSpeed * dt;
         const microSteps = Math.max(1, Math.ceil(Math.abs(totalMove) / 1.5));
         const dxStep = totalMove / microSteps;
@@ -396,7 +406,7 @@ class Neuron {
           if (this.stepSoundAcc >= 0.24) {
             this.stepSoundAcc = 0;
             game.audio.playFootstep();
-            if (Math.random() < 0.75 * game.settings.particlesMult) {
+            if (nextRand() < 0.75 * game.settings.particlesMult) {
               game.particles.spawnSpark(
                 this.x - moveDir * 5,
                 this.y + this.radius - 1,
@@ -523,9 +533,7 @@ class Neuron {
         game.particles.spawnBurst(p.x, p.y, p.color, 18);
         this.x = dest.x;
         this.y = dest.y;
-        // Preserve velocity with slight upward pop
         this.vy = Math.min(this.vy, -80);
-        // Reset tail to new position
         for (const seg of this.tail) {
           seg.x = this.x;
           seg.y = this.y;
@@ -539,12 +547,12 @@ class Neuron {
   }
 
   _updateTail(dt) {
-    let px = this.x - this.facing * 9;
+    let px = this.x - this.facing * 8;
     let py = this.y + 4;
-    const segLen = 5.2;
+    const segLen = 4.6;
     for (let i = 0; i < this.tail.length; i++) {
       const seg = this.tail[i];
-      seg.y += 18 * dt;
+      seg.y += 14 * dt;
       const dx = seg.x - px;
       const dy = seg.y - py;
       const d = Math.hypot(dx, dy) || 0.001;
@@ -608,17 +616,127 @@ class Neuron {
 }
 
 // ============================================================================
-// UNIQUE NEUROMORPHIA FEATURE: Linked Synaptic Portals (A ⇄ B Wormholes!)
+// Iconic Worms Running Sheep (Bio-Impulsive Runner!)
 // ============================================================================
+class RunningSheep {
+  constructor(x, y, dir, owner, weapon, overdrive = false) {
+    this.x = x;
+    this.y = y;
+    this.dir = dir >= 0 ? 1 : -1;
+    this.vx = this.dir * 195;
+    this.vy = -120;
+    this.owner = owner;
+    this.weapon = weapon;
+    this.overdrive = overdrive;
+    this.alive = true;
+    this.fuse = 6.0;
+    this.hopTimer = 0.25;
+    this.phase = 0;
+    this.grounded = false;
+    this.radius = 12;
+  }
+
+  update(dt, game) {
+    if (!this.alive) return;
+    this.fuse -= dt;
+    this.phase += dt * 16;
+    this.hopTimer -= dt;
+
+    if (this.fuse <= 0) {
+      this.detonate(game);
+      return;
+    }
+
+    const t = game.terrain;
+    this.vy += game.getGravity() * dt;
+    this.vx = this.dir * 195;
+
+    const nx = clamp(this.x + this.vx * dt, 22, WORLD_WIDTH - 22);
+    const ny = this.y + this.vy * dt;
+
+    // Bounce off world walls
+    if (nx <= 24 || nx >= WORLD_WIDTH - 24) {
+      this.dir *= -1;
+    }
+
+    // Climb slopes or reverse at steep walls
+    let moved = false;
+    for (let climb = 0; climb <= 18; climb++) {
+      if (!t.isSolid(nx, this.y - climb + 4) && !t.isSolid(nx, this.y - climb - 6)) {
+        this.x = nx;
+        if (this.grounded || this.vy >= 0) {
+          if (t.isSolid(nx, ny + 8)) {
+            this.y = this.y - climb;
+            this.vy = 0;
+            this.grounded = true;
+          } else {
+            this.y = ny;
+            this.grounded = false;
+          }
+        } else {
+          this.y = ny;
+        }
+        moved = true;
+        break;
+      }
+    }
+
+    if (!moved) {
+      this.dir *= -1;
+      this.vy = -170;
+      game.audio.playBounce(0.5);
+    }
+
+    // Cute signature sheep hop while running!
+    if (this.grounded && this.hopTimer <= 0) {
+      this.vy = -215;
+      this.grounded = false;
+      this.hopTimer = 0.42;
+      game.audio.playFootstep();
+    }
+
+    if (this.y >= game.waterLevel) {
+      this.alive = false;
+      game.audio.playSplash();
+      game.particles.spawnWaterSplash(this.x, game.waterLevel, game.theme, 18);
+      return;
+    }
+
+    // Auto-detonate when colliding directly with an enemy!
+    for (const n of game.neurons) {
+      if (!n.alive || n.dying || n.side === this.owner?.side) continue;
+      if (Math.hypot(n.x - this.x, n.y - this.y) < n.radius + this.radius + 3) {
+        this.detonate(game);
+        return;
+      }
+    }
+  }
+
+  detonate(game) {
+    if (!this.alive) return;
+    this.alive = false;
+    const dmgMult = (this.overdrive ? 1.35 : 1.0) * game.activeBioEvent.dmgMult;
+    game.explode(
+      this.x,
+      this.y,
+      this.weapon.blastRadius * (this.overdrive ? 1.15 : 1),
+      this.weapon.damage * dmgMult,
+      this.weapon.knockback,
+      this.owner,
+      { color: this.overdrive ? '#fef08a' : this.weapon.color, overdrive: this.overdrive }
+    );
+  }
+}
+
 class SynapticPortal {
   constructor(x, y, label, color) {
     this.x = x;
     this.y = y;
-    this.label = label; // 'A' or 'B'
+    this.label = label;
     this.color = color;
     this.radius = 24;
     this.partner = null;
-    this.phase = Math.random() * Math.PI * 2;
+    this.phase = nextRand() * Math.PI * 2;
     this.flash = 0;
   }
 
@@ -629,8 +747,8 @@ class SynapticPortal {
 }
 
 class Projectile {
-  constructor({ type, x, y, vx, vy, owner, weapon, fuse = 3.0, overdrive = false }) {
-    this.type = type;
+  constructor({ type, x, y, vx, vy, owner, weapon, fuse = 3.0, overdrive = false, targetPos = null }) {
+    this.type = type; // bazooka | homing | grenade | cluster | banana | subcluster | subbanana | flame | airstrike | supernova
     this.x = x;
     this.y = y;
     this.vx = vx;
@@ -641,11 +759,21 @@ class Projectile {
     this.age = 0;
     this.alive = true;
     this.overdrive = overdrive;
+    this.targetPos = targetPos;
     this.portalBoosted = false;
     this.portalCooldown = 0;
-    this.radius = type === 'supernova' ? 9.5 : type === 'subcluster' ? 4.8 : 6.8;
-    this.bounces = !!weapon.bounces || type === 'subcluster';
-    this.bounciness = weapon.bounciness || 0.56;
+    this.radius =
+      type === 'supernova'
+        ? 9.5
+        : type === 'banana'
+          ? 8.0
+          : type === 'subcluster' || type === 'subbanana'
+            ? 5.0
+            : type === 'flame'
+              ? 4.6
+              : 6.8;
+    this.bounces = !!weapon.bounces || type === 'banana';
+    this.bounciness = weapon.bounciness || (type === 'banana' ? 0.78 : 0.56);
     this.windAffected = !!weapon.windAffected && !overdrive;
     this.trail = [];
     this.spin = randRange(-6, 6);
@@ -659,17 +787,32 @@ class Projectile {
     this.age += dt;
     if (this.portalCooldown > 0) this.portalCooldown = Math.max(0, this.portalCooldown - dt);
 
-    const gravity = game.getGravity();
-    const wind = this.windAffected ? game.wind : 0;
-
-    this.vx += wind * dt;
-    this.vy += gravity * dt;
+    // Homing Missile steering lock after brief initial launch arc!
+    if (this.type === 'homing' && this.targetPos && this.age > 0.34) {
+      const dx = this.targetPos.x - this.x;
+      const dy = this.targetPos.y - this.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const desiredSpeed = 590;
+      const steer = 1 - Math.exp(-dt * 6.5);
+      this.vx = lerp(this.vx, (dx / d) * desiredSpeed, steer);
+      this.vy = lerp(this.vy, (dy / d) * desiredSpeed, steer);
+      if (this.age > 6.5) {
+        this.detonate(game);
+        return;
+      }
+    } else {
+      const gravity = game.getGravity() * (this.type === 'flame' ? 0.78 : 1.0);
+      const wind = this.windAffected ? game.wind : 0;
+      this.vx += wind * dt;
+      this.vy += gravity * dt;
+    }
 
     this.trail.push({ x: this.x, y: this.y, life: 1.0 });
-    if (this.trail.length > 26) this.trail.shift();
+    const maxTrail = this.type === 'flame' ? 9 : 26;
+    if (this.trail.length > maxTrail) this.trail.shift();
     for (const t of this.trail) t.life -= dt * 3.2;
 
-    if (Math.random() < 0.72 * game.settings.particlesMult) {
+    if (nextRand() < (this.type === 'flame' ? 0.9 : 0.72) * game.settings.particlesMult) {
       game.particles.spawnSpark(
         this.x,
         this.y,
@@ -677,16 +820,19 @@ class Projectile {
         -this.vy * 0.08 + randRange(-25, 25),
         this.portalBoosted ? '#fde047' : this.overdrive ? '#fef08a' : this.weapon.color,
         randRange(1.8, 3.8),
-        0.38
+        this.type === 'flame' ? 0.28 : 0.38
       );
     }
 
-    if (this.type === 'grenade' || this.type === 'cluster') {
+    if (this.type === 'grenade' || this.type === 'cluster' || this.type === 'banana') {
       this.fuse -= dt;
       if (this.fuse <= 0) {
         this.detonate(game);
         return;
       }
+    } else if (this.type === 'flame' && this.age > 1.85) {
+      this.detonate(game);
+      return;
     } else if (this.type === 'supernova') {
       const spd = Math.hypot(this.vx, this.vy);
       if (spd < 38 && this.age > 0.35) {
@@ -722,13 +868,15 @@ class Projectile {
 
       if (ny >= game.waterLevel) {
         this.alive = false;
-        game.audio.playSplash();
-        game.particles.spawnWaterSplash(nx, game.waterLevel, game.theme, 18);
+        if (this.type !== 'flame') {
+          game.audio.playSplash();
+          game.particles.spawnWaterSplash(nx, game.waterLevel, game.theme, 18);
+        }
         return;
       }
 
-      // Check Linked Synaptic Portals (A ⇄ B)!
-      if (this.portalCooldown <= 0 && game.portals && game.portals.length >= 2) {
+      // Check Linked Synaptic Portals (A ⇄ B)
+      if (this.portalCooldown <= 0 && this.type !== 'flame' && game.portals && game.portals.length >= 2) {
         let warped = false;
         for (const p of game.portals) {
           if (!p.partner) continue;
@@ -742,6 +890,7 @@ class Projectile {
             const dir = Math.atan2(this.vy, this.vx);
             this.x = dest.x + Math.cos(dir) * (dest.radius + 8);
             this.y = dest.y + Math.sin(dir) * (dest.radius + 8);
+            game.recordTurnPortal();
             game.audio.playPortal();
             game.particles.spawnBurst(p.x, p.y, p.color, 18);
             game.particles.spawnBurst(dest.x, dest.y, dest.color, 22);
@@ -757,10 +906,10 @@ class Projectile {
         if (warped) break;
       }
 
-      if (!this.bounces || this.type === 'subcluster') {
+      if (!this.bounces || this.type === 'subcluster' || this.type === 'subbanana') {
         for (const n of game.neurons) {
           if (!n.alive || n.dying) continue;
-          if (n === this.owner && this.age < 0.16) continue;
+          if (n === this.owner && this.age < 0.18) continue;
           if (Math.hypot(nx - n.x, ny - n.y) < n.radius + this.radius) {
             this.x = nx;
             this.y = ny;
@@ -781,14 +930,14 @@ class Projectile {
       }
 
       if (game.terrain.isSolid(nx, ny)) {
-        if (this.bounces && this.type !== 'subcluster') {
+        if (this.bounces && this.type !== 'subcluster' && this.type !== 'subbanana') {
           const norm = game.terrain.getSurfaceNormal(nx, ny);
           const dot = this.vx * norm.x + this.vy * norm.y;
           if (dot < 0) {
             this.vx -= (1 + this.bounciness) * dot * norm.x;
             this.vy -= (1 + this.bounciness) * dot * norm.y;
-            this.vx *= 0.86;
-            this.vy *= 0.86;
+            this.vx *= 0.88;
+            this.vy *= 0.88;
             this.spin = (this.vx >= 0 ? 1 : -1) * clamp(Math.hypot(this.vx, this.vy) * 0.04, 1, 14);
             if (Math.abs(dot) > 45) game.audio.playBounce(clamp(Math.abs(dot) / 380, 0.25, 1));
           }
@@ -820,7 +969,8 @@ class Projectile {
     const dmgMult = (this.overdrive ? 1.35 : 1.0) * game.activeBioEvent.dmgMult * portalBoost * sensoryBoost;
     const radMult = (this.overdrive ? 1.18 : 1.0) * (this.portalBoosted ? 1.12 : 1.0);
 
-    if (this.type === 'cluster') {
+    if (this.type === 'cluster' || this.type === 'banana') {
+      const isBanana = this.type === 'banana';
       game.explode(
         this.x,
         this.y,
@@ -830,24 +980,24 @@ class Projectile {
         this.owner,
         { color: this.weapon.color, overdrive: this.overdrive, directHit }
       );
-      const count = this.weapon.subCount || 5;
+      const count = this.weapon.subCount || (isBanana ? 6 : 5);
       for (let i = 0; i < count; i++) {
-        const spread = -Math.PI * 0.82 + (i / (count - 1)) * Math.PI * 0.64 + randRange(-0.08, 0.08);
-        const spd = randRange(230, 390);
+        const spread = -Math.PI * 0.85 + (i / (count - 1)) * Math.PI * 0.7 + randRange(-0.08, 0.08);
+        const spd = isBanana ? randRange(260, 460) : randRange(230, 390);
         game.projectiles.push(
           new Projectile({
-            type: 'subcluster',
+            type: isBanana ? 'subbanana' : 'subcluster',
             x: this.x + Math.cos(spread) * 10,
             y: this.y + Math.sin(spread) * 10 - 6,
             vx: Math.cos(spread) * spd,
-            vy: Math.sin(spread) * spd - 90,
+            vy: Math.sin(spread) * spd - (isBanana ? 130 : 90),
             owner: this.owner,
             weapon: {
               ...this.weapon,
               bounces: false,
               damage: this.weapon.subDamage,
               blastRadius: this.weapon.subRadius,
-              knockback: 310,
+              knockback: isBanana ? 430 : 310,
             },
             overdrive: this.overdrive,
           })
@@ -868,23 +1018,25 @@ class Projectile {
         overdrive: this.overdrive,
         directHit,
         isSupernova: this.type === 'supernova',
+        quiet: this.type === 'flame',
       }
     );
   }
 }
 
 class BioMine {
-  constructor(x, y, owner) {
+  constructor(x, y, owner, isDynamite = false) {
     this.x = x;
     this.y = y;
     this.vx = 0;
     this.vy = 0;
     this.owner = owner;
+    this.isDynamite = isDynamite;
     this.alive = true;
-    this.armed = false;
-    this.armTimer = 2.0;
-    this.triggered = false;
-    this.fuse = 1.35;
+    this.armed = isDynamite;
+    this.armTimer = isDynamite ? 0 : 2.0;
+    this.triggered = isDynamite;
+    this.fuse = isDynamite ? 5.0 : 1.35;
     this.pulse = 0;
     this.beepAcc = 0;
   }
@@ -925,13 +1077,14 @@ class BioMine {
     } else {
       this.fuse -= dt;
       this.beepAcc += dt;
-      if (this.beepAcc >= 0.24) {
+      const interval = this.fuse < 1.5 ? 0.18 : 0.45;
+      if (this.beepAcc >= interval) {
         this.beepAcc = 0;
-        game.audio.playTick(true);
+        game.audio.playTick(this.fuse < 2.0);
       }
       if (this.fuse <= 0) {
         this.alive = false;
-        const w = WEAPON_BY_ID.mine;
+        const w = this.isDynamite ? WEAPON_BY_ID.dynamite : WEAPON_BY_ID.mine;
         game.explode(this.x, this.y, w.blastRadius, w.damage, w.knockback, this.owner, {
           color: w.color,
         });
@@ -948,7 +1101,7 @@ class NeuroCrate {
     this.kind = kind;
     this.alive = true;
     this.parachuting = true;
-    this.bob = Math.random() * Math.PI * 2;
+    this.bob = nextRand() * Math.PI * 2;
   }
 
   update(dt, game) {
@@ -995,8 +1148,8 @@ class NeuroCrate {
       game.particles.spawnDamageText(neuron.x, neuron.y - 30, '+55% ЗАРЯД ⚡', '#fef08a');
       game.addKillFeed(`⚡ ${neuron.name} усилил Овердрайв команды!`);
     } else {
-      const rarePool = ['supernova', 'airstrike', 'cluster', 'teleport', 'rope'];
-      const pickedId = rarePool[Math.floor(Math.random() * rarePool.length)];
+      const rarePool = ['supernova', 'banana', 'sheep', 'homing', 'airstrike', 'girder', 'dynamite'];
+      const pickedId = rarePool[Math.floor(nextRand() * rarePool.length)];
       const w = WEAPON_BY_ID[pickedId];
       team.ammo[pickedId] = (team.ammo[pickedId] || 0) + 1;
       game.particles.spawnDamageText(neuron.x, neuron.y - 30, `+1 ${w.short}`, '#67e8f9');
@@ -1014,7 +1167,7 @@ class SynapseNode {
     this.radius = 15;
     this.active = true;
     this.cooldown = 0;
-    this.phase = Math.random() * Math.PI * 2;
+    this.phase = nextRand() * Math.PI * 2;
   }
 
   update(dt) {
@@ -1033,7 +1186,7 @@ class SynapseNode {
     for (const n of game.neurons) {
       if (!n.alive || n.dying) continue;
       const d = Math.hypot(n.x - this.x, n.y - this.y);
-      const isEnemy = !owner || n.teamIndex !== owner.teamIndex;
+      const isEnemy = !owner || n.side !== owner.side;
       const score = isEnemy ? d : d + 140;
       if (d < 370 && score < bestDist) {
         bestDist = score;
@@ -1046,7 +1199,7 @@ class SynapseNode {
 
     if (target) {
       game.particles.spawnLightning(this.x, this.y, target.x, target.y, '#7efce9');
-      target.damage(24, game);
+      target.damage(24, game, owner);
       const ang = Math.atan2(target.y - this.y, target.x - this.x);
       target.applyImpulse(Math.cos(ang) * 260, Math.sin(ang) * 240 - 110, true);
       if (owner) {
@@ -1096,15 +1249,15 @@ class ParticleSystem {
     const n = Math.max(4, Math.round(count * mult));
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
-      const spd = randRange(45, 290);
+      const spd = 45 + Math.random() * 245;
       this.spawnSpark(
         x,
         y,
         Math.cos(a) * spd,
         Math.sin(a) * spd - 40,
         color,
-        randRange(2, 5.2),
-        randRange(0.35, 0.9)
+        2 + Math.random() * 3.2,
+        0.35 + Math.random() * 0.55
       );
     }
   }
@@ -1113,57 +1266,58 @@ class ParticleSystem {
     this.rings.push({ x, y, r: 8, maxR: radius * 1.5, color, life: 0.44, maxLife: 0.44 });
     this.rings.push({ x, y, r: 4, maxR: radius * 0.98, color: '#ffffff', life: 0.25, maxLife: 0.25 });
 
-    // Glowing crater rim embers that smolder gently for 4.5s
-    this.embers.push({ x, y, r: radius, color: theme.scorchInner, life: 4.5, maxLife: 4.5 });
-    if (this.embers.length > 14) this.embers.shift();
+    if (radius >= 30) {
+      this.embers.push({ x, y, r: radius, color: theme.scorchInner, life: 4.5, maxLife: 4.5 });
+      if (this.embers.length > 14) this.embers.shift();
+    }
 
-    const smokeCount = Math.round((5 + radius * 0.12) * mult);
+    const smokeCount = Math.round((4 + radius * 0.11) * mult);
     for (let i = 0; i < smokeCount; i++) {
       if (this.smoke.length > 90) break;
       const a = Math.random() * Math.PI * 2;
-      const d = randRange(0, radius * 0.45);
+      const d = Math.random() * radius * 0.45;
       this.smoke.push({
         x: x + Math.cos(a) * d,
         y: y + Math.sin(a) * d,
-        vx: Math.cos(a) * randRange(12, 42),
-        vy: -randRange(22, 62),
-        r: randRange(radius * 0.22, radius * 0.44),
-        life: randRange(0.7, 1.35),
+        vx: Math.cos(a) * (12 + Math.random() * 30),
+        vy: -(22 + Math.random() * 40),
+        r: radius * (0.22 + Math.random() * 0.22),
+        life: 0.7 + Math.random() * 0.65,
         maxLife: 1.35,
       });
     }
 
-    const sparkCount = Math.round((28 + radius * 0.48) * mult);
+    const sparkCount = Math.round((16 + radius * 0.45) * mult);
     for (let i = 0; i < sparkCount; i++) {
       const a = Math.random() * Math.PI * 2;
-      const spd = randRange(70, radius * 6.5);
+      const spd = 70 + Math.random() * radius * 6;
       const col = i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? color : theme.scorchInner;
       this.spawnSpark(
-        x + Math.cos(a) * randRange(0, radius * 0.25),
-        y + Math.sin(a) * randRange(0, radius * 0.25),
+        x + Math.cos(a) * Math.random() * radius * 0.25,
+        y + Math.sin(a) * Math.random() * radius * 0.25,
         Math.cos(a) * spd,
         Math.sin(a) * spd - 60,
         col,
-        randRange(2.2, 6.2),
-        randRange(0.35, 1.05)
+        2.2 + Math.random() * 4,
+        0.35 + Math.random() * 0.7
       );
     }
 
-    const debrisCount = Math.round((10 + radius * 0.18) * mult);
+    const debrisCount = Math.round((6 + radius * 0.15) * mult);
     for (let i = 0; i < debrisCount; i++) {
       if (this.debris.length > 200) break;
-      const a = randRange(-Math.PI, 0);
-      const spd = randRange(95, 360);
+      const a = -Math.PI + Math.random() * Math.PI;
+      const spd = 95 + Math.random() * 265;
       this.debris.push({
         x,
         y,
-        vx: Math.cos(a) * spd + randRange(-60, 60),
-        vy: Math.sin(a) * spd - randRange(45, 145),
-        size: randRange(3, 6.8),
+        vx: Math.cos(a) * spd + (Math.random() - 0.5) * 120,
+        vy: Math.sin(a) * spd - (45 + Math.random() * 100),
+        size: 3 + Math.random() * 3.8,
         rot: Math.random() * Math.PI * 2,
-        vrot: randRange(-10, 10),
+        vrot: (Math.random() - 0.5) * 20,
         color: i % 2 === 0 ? theme.tissueOuter : theme.tissueMid,
-        life: randRange(0.8, 1.6),
+        life: 0.8 + Math.random() * 0.8,
         maxLife: 1.6,
       });
     }
@@ -1171,16 +1325,16 @@ class ParticleSystem {
 
   spawnWaterSplash(x, y, theme, count = 20) {
     for (let i = 0; i < count; i++) {
-      const a = randRange(-Math.PI * 0.92, -Math.PI * 0.08);
-      const spd = randRange(85, 330);
+      const a = -Math.PI * 0.92 + Math.random() * Math.PI * 0.84;
+      const spd = 85 + Math.random() * 245;
       this.spawnSpark(
-        x + randRange(-14, 14),
+        x + (Math.random() - 0.5) * 28,
         y,
         Math.cos(a) * spd,
         Math.sin(a) * spd,
         i % 2 === 0 ? theme.waterFoam : theme.waterTop,
-        randRange(2.5, 5.6),
-        randRange(0.5, 1.05)
+        2.5 + Math.random() * 3.1,
+        0.5 + Math.random() * 0.55
       );
     }
   }
@@ -1191,8 +1345,8 @@ class ParticleSystem {
     for (let i = 1; i < segs; i++) {
       const t = i / segs;
       pts.push({
-        x: lerp(x1, x2, t) + randRange(-18, 18),
-        y: lerp(y1, y2, t) + randRange(-18, 18),
+        x: lerp(x1, x2, t) + (Math.random() - 0.5) * 36,
+        y: lerp(y1, y2, t) + (Math.random() - 0.5) * 36,
       });
     }
     pts.push({ x: x2, y: y2 });
