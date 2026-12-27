@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%2338d9c0'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%2306151c'/%3E%3C/svg%3E" />
+  <title>NEUROMORPHIA · SYNAPSE WARS — Артиллерия нейронов</title>
+  <meta name="description" content="Neuromorphia: Synapse Wars — пошаговая физическая артиллерия в стиле Worms с живыми анимированными нейронами, синаптическими порталами, разрушаемой корой мозга и умными ботами." />
+  <style>/*__INLINE_CSS__*/</style>
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Игровое поле Neuromorphia Synapse Wars"></canvas>
+
+  <!-- ==================== LOBBY SCREEN ==================== -->
+  <main id="lobby-screen" class="lobby-overlay">
+    <section class="lobby-panel" aria-labelledby="lobby-title">
+      <header class="lobby-header">
+        <div>
+          <span class="brand-eyebrow">NEUROMORPHIA UNIVERSE</span>
+          <h1 id="lobby-title" class="lobby-title">SYNAPSE WARS</h1>
+          <p class="lobby-subtitle">
+            Пошаговая артиллерия в духе Worms: разрушаемая кора мозга, живые нейроны со специализациями,
+            квантовые порталы A⇄B, цепной резонанс и тактические боты.
+          </p>
+        </div>
+      </header>
+
+      <div class="lobby-section">
+        <span class="section-label">Режим боя</span>
+        <div class="pill-group">
+          <button type="button" class="pill-btn" data-quick-mode="bots">🤖 Против ботов</button>
+          <button type="button" class="pill-btn" data-quick-mode="hotseat">👥 Хот-сит (1v1)</button>
+          <button type="button" class="pill-btn" data-quick-mode="mixed">⚡ Смешанный</button>
+        </div>
+      </div>
+
+      <div class="lobby-section">
+        <span class="section-label">Интеллект ботов</span>
+        <div class="pill-group">
+          <button type="button" class="pill-btn" data-quick-diff="novice">Новичок</button>
+          <button type="button" class="pill-btn" data-quick-diff="tactician">Тактик</button>
+          <button type="button" class="pill-btn" data-quick-diff="genius">Гений</button>
+          <button type="button" class="pill-btn" data-quick-diff="overmind">Сверхразум</button>
+        </div>
+      </div>
+
+      <div class="lobby-section">
+        <span class="section-label">Ландшафт мозга</span>
+        <div class="pill-group">
+          <button type="button" class="pill-btn" data-quick-map="cortex">Извилины Коры</button>
+          <button type="button" class="pill-btn" data-quick-map="bridges">Мозолистое Тело</button>
+          <button type="button" class="pill-btn" data-quick-map="cavern">Пещера Ствола</button>
+          <button type="button" class="pill-btn" data-quick-map="islands">Острова</button>
+        </div>
+      </div>
+
+      <div id="lobby-summary" class="lobby-summary"></div>
+
+      <div class="lobby-actions">
+        <button id="btn-play-now" type="button" class="btn btn-primary">▶ Начать битву</button>
+        <button id="btn-start-training" type="button" class="btn btn-accent-outline">🎯 Тренировка</button>
+        <button id="btn-lobby-settings" type="button" class="btn">⚙ Настройки</button>
+        <button id="btn-lobby-controls" type="button" class="btn">⌨ Управление</button>
+      </div>
+
+      <div class="feature-strip">
+        <div>
+          <strong>🌀 Порталы A⇄B</strong>
+          Стреляйте сквозь портал — снаряд вылетит из второго с бонусом +20%!
+        </div>
+        <div>
+          <strong>🧬 Роли нейронов</strong>
+          Моторный ⚡, Глиальный 🛡️, Сенсорный 🎯 и Резонатор 🔋 в каждом отряде.
+        </div>
+        <div>
+          <strong>🔗 Цепной резонанс</strong>
+          Подрывайте узлы в коре — молния перескочит прямо на врагов!
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== LIVE GAME HUD ==================== -->
+  <div id="game-hud" class="hud-layer" hidden>
+    <div class="hud-top">
+      <!-- Turn Timer & Active Neuron -->
+      <div class="hud-glass hud-turn-box">
+        <div id="hud-timer" class="hud-timer">35</div>
+        <div class="hud-turn-info">
+          <span id="hud-turn-team" class="hud-turn-team">Дофамин</span>
+          <span id="hud-turn-neuron" class="hud-turn-neuron">Аксон</span>
+        </div>
+      </div>
+
+      <!-- Wind & Bio-Event -->
+      <div class="hud-glass hud-center-meta">
+        <div class="wind-box">
+          <div class="wind-header">
+            <span>Ветер</span>
+            <span id="hud-wind-text">Штиль</span>
+          </div>
+          <div class="wind-track">
+            <div id="hud-wind-fill" class="wind-fill"></div>
+          </div>
+        </div>
+        <div id="hud-bio-pill" class="bio-pill">🧬 Баланс Коры</div>
+      </div>
+
+      <!-- Team HP / Training Panel & Top Buttons -->
+      <div class="hud-right-col">
+        <div class="hud-top-actions">
+          <button id="btn-center-cam" type="button" class="btn btn-compact hud-glass" title="Вернуть камеру к нейрону (C)">🎯</button>
+          <button id="btn-hud-help" type="button" class="btn btn-compact hud-glass" title="Управление">?</button>
+          <button id="btn-hud-settings" type="button" class="btn btn-compact hud-glass" title="Настройки">⚙</button>
+          <button id="btn-hud-pause" type="button" class="btn btn-compact hud-glass" title="Пауза (P)" aria-label="Пауза">
+            <svg width="13" height="13" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+              <rect x="2" y="1.5" width="3.5" height="11" rx="1" />
+              <rect x="8.5" y="1.5" width="3.5" height="11" rx="1" />
+            </svg>
+          </button>
+        </div>
+
+        <div id="hud-teams" class="hud-glass hud-teams"></div>
+
+        <!-- Training Mode Interactive Panel -->
+        <aside id="training-panel" class="hud-glass training-panel" hidden aria-label="Тренировочный полигон">
+          <div class="train-head">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <strong>🎯 Полигон</strong>
+              <button id="btn-train-collapse" type="button" class="btn btn-compact" style="padding:2px 7px;font-size:0.72rem" title="Свернуть/развернуть">—</button>
+            </div>
+            <span id="train-stats" class="train-stats">Попаданий: 0</span>
+          </div>
+          <div id="train-body">
+            <div id="train-checklist" class="train-checklist"></div>
+            <div class="train-actions">
+              <button id="btn-train-reset" type="button" class="btn btn-compact">🔄 Сброс</button>
+              <button id="btn-train-wind" type="button" class="btn btn-compact">💨 Ветер</button>
+              <button id="btn-train-battle" type="button" class="btn btn-primary btn-compact" style="flex:1">⚔ В бой</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- Kill Feed -->
+    <div id="hud-killfeed" class="hud-killfeed" aria-live="polite"></div>
+
+    <!-- Turn Announcement Banner -->
+    <div id="turn-banner" class="turn-banner" aria-live="polite">
+      <div id="turn-banner-title" class="turn-banner-title"></div>
+      <div id="turn-banner-sub" class="turn-banner-sub"></div>
+    </div>
+
+    <!-- Collapsible Weapon Arsenal Drawer -->
+    <section id="arsenal-drawer" class="arsenal-drawer" hidden aria-label="Арсенал оружия">
+      <div class="arsenal-head">
+        <h2>Арсенал (Tab / B)</h2>
+        <button id="btn-close-arsenal" type="button" class="btn btn-compact">✕</button>
+      </div>
+      <div id="arsenal-grid" class="arsenal-grid"></div>
+      <p id="hud-weapon-desc" class="arsenal-desc"></p>
+    </section>
+
+    <!-- Bottom Control Dock -->
+    <div class="hud-bottom">
+      <div class="hud-glass move-pad" aria-label="Ходьба и прицел">
+        <button id="btn-walk-left" type="button" class="pad-btn" title="Идти влево (A / ←)">◀</button>
+        <button id="btn-walk-right" type="button" class="pad-btn" title="Идти вправо (D / →)">▶</button>
+        <span class="pad-sep" aria-hidden="true"></span>
+        <button id="btn-aim-up" type="button" class="pad-btn" title="Прицел выше (W / ↑)">▲</button>
+        <button id="btn-aim-down" type="button" class="pad-btn" title="Прицел ниже (S / ↓)">▼</button>
+      </div>
+
+      <button id="btn-hud-arsenal" type="button" class="weapon-trigger" title="Открыть арсенал (Tab / B)">
+        <span id="hud-weapon-icon" class="weapon-trigger-icon">🚀</span>
+        <span>
+          <span id="hud-weapon-name" class="weapon-trigger-name">Базука</span>
+          <span class="weapon-trigger-sub"><strong id="hud-weapon-ammo">∞</strong> · Арсенал</span>
+        </span>
+      </button>
+
+      <div id="hud-fuse-box" class="hud-glass fuse-box" hidden aria-label="Таймер гранаты">
+        <span class="section-label" style="margin-right:2px">Сек</span>
+        <button type="button" class="fuse-btn" data-fuse="1">1</button>
+        <button type="button" class="fuse-btn" data-fuse="2">2</button>
+        <button type="button" class="fuse-btn active" data-fuse="3">3</button>
+        <button type="button" class="fuse-btn" data-fuse="4">4</button>
+        <button type="button" class="fuse-btn" data-fuse="5">5</button>
+      </div>
+
+      <button id="btn-hud-overdrive" type="button" class="overdrive-btn" title="Овердрайв (F)">
+        <span class="od-top">
+          <span>⚡ Овердрайв</span>
+          <span id="hud-od-pct">0%</span>
+        </span>
+        <span class="od-bar"><span id="hud-od-fill" class="od-fill" style="width:0%"></span></span>
+      </button>
+
+      <div class="quick-controls">
+        <button id="btn-fire-hold" type="button" class="btn btn-primary btn-compact">🔥 Огонь</button>
+        <button id="btn-jump-fwd" type="button" class="btn btn-compact hud-glass" title="Прыжок вперёд (Enter / Q)">⤴ Прыжок</button>
+        <button id="btn-jump-back" type="button" class="btn btn-compact hud-glass" title="Сальто назад (Backspace / E)">↩ Сальто</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== BULLETPROOF MOBILE & DESKTOP SETTINGS MODAL ==================== -->
+  <div id="settings-dialog" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-card">
+      <div class="dialog-head">
+        <h2 id="settings-title">Настройки Synapse Wars</h2>
+        <button type="button" class="btn btn-compact close-x" data-close-modal aria-label="Закрыть">✕</button>
+      </div>
+
+      <div class="tabs-bar" role="tablist">
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="match">🤖 Матч и Боты</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="rules">⚖️ Правила</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="graphics">🎨 Графика и Звук</button>
+      </div>
+
+      <div class="dialog-body">
+        <div id="settings-match-hint" class="hint-banner" hidden>
+          Графика, тема и звук применяются сразу. Изменения команд и карты вступят в силу после «Новый матч».
+        </div>
+
+        <div class="settings-pane" data-pane="match">
+          <div class="settings-grid">
+            <div class="field">
+              <label for="set-mode">Режим игры</label>
+              <select id="set-mode">
+                <option value="bots">Против ботов</option>
+                <option value="hotseat">Хот-сит (2 игрока)</option>
+                <option value="mixed">Смешанный (2 игрока + боты)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="set-difficulty">Сложность ИИ</label>
+              <select id="set-difficulty">
+                <option value="novice">Новичок (спокойный)</option>
+                <option value="tactician">Тактик (норма)</option>
+                <option value="genius">Гений (сложный)</option>
+                <option value="overmind">Сверхразум (эксперт)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="set-bot-teams">Команд ботов <strong id="val-bot-teams">1</strong></label>
+              <input id="set-bot-teams" type="range" min="1" max="3" step="1" value="1" />
+            </div>
+            <div class="field">
+              <label for="set-neurons-count">Нейронов в команде <strong id="val-neurons-count">4</strong></label>
+              <input id="set-neurons-count" type="range" min="2" max="6" step="1" value="4" />
+            </div>
+            <div class="field">
+              <label for="set-team-color">Цвет вашей команды</label>
+              <select id="set-team-color">
+                <option value="0">Дофамин (Бирюзовый)</option>
+                <option value="1">Адреналин (Коралловый)</option>
+                <option value="2">Серотонин (Изумрудный)</option>
+                <option value="3">Ацетилхолин (Янтарный)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="set-team-name">Название вашей команды</label>
+              <input id="set-team-name" type="text" maxlength="18" placeholder="Дофамин" />
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-pane" data-pane="rules" hidden>
+          <div class="settings-grid">
+            <div class="field">
+              <label for="set-map-type">Тип ландшафта</label>
+              <select id="set-map-type">
+                <option value="cortex">Извилины Коры (Классика)</option>
+                <option value="bridges">Мозолистое Тело (Мосты)</option>
+                <option value="cavern">Ствол Мозга (Пещера)</option>
+                <option value="islands">Синаптические Острова</option>
+                <option value="random">Случайная карта</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="set-hp">Здоровье нейронов (HP)</label>
+              <select id="set-hp">
+                <option value="50">50 HP (Блиц)</option>
+                <option value="100">100 HP (Стандарт)</option>
+                <option value="150">150 HP (Долгий бой)</option>
+                <option value="200">200 HP (Титаны)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="set-turn-time">Время на ход</label>
+              <select id="set-turn-time">
+                <option value="15">15 секунд (Блиц)</option>
+                <option value="25">25 секунд</option>
+                <option value="35">35 секунд (Стандарт)</option>
+                <option value="45">45 секунд</option>
+                <option value="60">60 секунд</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="set-wind">Сила ветра</label>
+              <select id="set-wind">
+                <option value="none">Без ветра</option>
+                <option value="normal">Умеренный</option>
+                <option value="storm">Штормовой</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="set-gravity">Гравитация</label>
+              <select id="set-gravity">
+                <option value="low">Низкая (REM)</option>
+                <option value="normal">Стандартная</option>
+                <option value="high">Высокая</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="set-sudden-death">Внезапная смерть</label>
+              <select id="set-sudden-death">
+                <option value="120">Через 2 минуты</option>
+                <option value="180">Через 3 минуты</option>
+                <option value="300">Через 5 минут</option>
+                <option value="0">Выключена</option>
+              </select>
+            </div>
+            <div class="field full">
+              <label for="set-crates">Частота Нейро-капсул (дропы)</label>
+              <select id="set-crates">
+                <option value="frequent">Часто</option>
+                <option value="normal">Обычно</option>
+                <option value="off">Выкл</option>
+              </select>
+            </div>
+            <div class="field full">
+              <label class="check-row">
+                <input id="set-fall-damage" type="checkbox" checked />
+                <span>Урон от сильного падения</span>
+              </label>
+            </div>
+            <div class="field full">
+              <label class="check-row">
+                <input id="set-synapse-features" type="checkbox" checked />
+                <span>Порталы A⇄B, Синаптические узлы, Роли и Овердрайв</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-pane" data-pane="graphics" hidden>
+          <div class="settings-grid">
+            <div class="field">
+              <label for="set-theme">Визуальная тема</label>
+              <select id="set-theme">
+                <option value="biolum">Глубокий Биолюминесцент</option>
+                <option value="neocortex">Тёплый Неокортекс</option>
+                <option value="microscope">Лабораторный Микроскоп (светлая)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="set-gfx-preset">Качество графики</label>
+              <select id="set-gfx-preset">
+                <option value="ultra">Ультра</option>
+                <option value="high">Высокое</option>
+                <option value="medium">Среднее</option>
+                <option value="perf">Производительность</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="set-particles">Частицы <strong id="val-particles">100%</strong></label>
+              <input id="set-particles" type="range" min="25" max="150" step="5" value="100" />
+            </div>
+            <div class="field">
+              <label for="set-trajectory">Прогноз траектории</label>
+              <select id="set-trajectory">
+                <option value="short">Короткий (баланс)</option>
+                <option value="medium">Средний (удобно)</option>
+                <option value="off">Выкл (хардкор)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="set-sfx-vol">Громкость звуков <strong id="val-sfx-vol">65%</strong></label>
+              <input id="set-sfx-vol" type="range" min="0" max="100" step="5" value="65" />
+            </div>
+            <div class="field">
+              <label class="check-row" style="margin-top:auto">
+                <input id="set-ambient-audio" type="checkbox" />
+                <span>Фоновый био-эмбиент</span>
+              </label>
+            </div>
+            <div class="field">
+              <label class="check-row">
+                <input id="set-glow" type="checkbox" checked />
+                <span>Биолюминесцентное свечение</span>
+              </label>
+            </div>
+            <div class="field">
+              <label class="check-row">
+                <input id="set-ambient-web" type="checkbox" checked />
+                <span>Параллакс-нейросеть на фоне</span>
+              </label>
+            </div>
+            <div class="field">
+              <label class="check-row">
+                <input id="set-shake" type="checkbox" checked />
+                <span>Тряска камеры и хит-стоп</span>
+              </label>
+            </div>
+            <div class="field">
+              <label class="check-row">
+                <input id="set-high-dpi" type="checkbox" checked />
+                <span>Retina / HiDPI чёткость</span>
+              </label>
+            </div>
+            <div class="field full">
+              <label class="check-row">
+                <input id="set-water-detail" type="checkbox" checked />
+                <span>Многослойные волны ликвора и пузырьки</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dialog-foot">
+        <button id="btn-reset-settings" type="button" class="btn btn-compact">Сбросить</button>
+        <button id="btn-settings-restart" type="button" class="btn btn-primary btn-compact" style="flex:0 0 auto">Применить и новый матч</button>
+        <button type="button" class="btn btn-compact" data-close-modal>Готово</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PAUSE MODAL ==================== -->
+  <div id="pause-dialog" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="pause-title">
+    <div class="modal-card modal-card-sm">
+      <div class="dialog-head">
+        <h2 id="pause-title">Пауза</h2>
+        <button type="button" class="btn btn-compact close-x" data-close-modal aria-label="Закрыть">✕</button>
+      </div>
+      <div class="dialog-body">
+        <button id="btn-pause-resume" type="button" class="btn btn-primary">▶ Продолжить бой</button>
+        <button id="btn-pause-settings" type="button" class="btn">⚙ Настройки</button>
+        <button id="btn-pause-restart" type="button" class="btn">🔄 Новая карта</button>
+        <button id="btn-pause-lobby" type="button" class="btn">🏠 В главное меню</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== VICTORY MODAL ==================== -->
+  <div id="victory-dialog" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="vic-title">
+    <div class="modal-card modal-card-sm">
+      <div class="dialog-head">
+        <h2 id="vic-title">Победа!</h2>
+      </div>
+      <div class="dialog-body">
+        <p id="vic-sub" style="margin:0;color:var(--text-muted);font-size:0.9rem"></p>
+        <div id="vic-stats" style="display:flex;flex-direction:column;gap:7px"></div>
+      </div>
+      <div class="dialog-foot">
+        <button id="btn-vic-lobby" type="button" class="btn">В меню</button>
+        <button id="btn-vic-rematch" type="button" class="btn btn-primary">🔄 Реванш</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CONTROLS HELP MODAL ==================== -->
+  <div id="controls-dialog" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="controls-title">
+    <div class="modal-card">
+      <div class="dialog-head">
+        <h2 id="controls-title">Управление и фишки</h2>
+        <button type="button" class="btn btn-compact close-x" data-close-modal aria-label="Закрыть">✕</button>
+      </div>
+      <div class="dialog-body">
+        <div class="keys-grid">
+          <div class="key-row"><span>Сдвигать карту (обзор)</span><kbd>Тащить экран</kbd></div>
+          <div class="key-row"><span>Масштаб (зум)</span><kbd>Колесо / 2 пальца</kbd></div>
+          <div class="key-row"><span>Ходьба / раскачка</span><kbd>A / D</kbd>, <kbd>← / →</kbd>, <kbd>◀ ▶</kbd></div>
+          <div class="key-row"><span>Прицел вверх / вниз</span><kbd>W / S</kbd>, <kbd>↑ / ↓</kbd>, <kbd>▲ ▼</kbd></div>
+          <div class="key-row"><span>Микро-прицел (1°)</span><kbd>Shift + W / S</kbd></div>
+          <div class="key-row"><span>Зарядка и выстрел</span><kbd>Пробел</kbd> / <kbd>🔥 Огонь</kbd></div>
+          <div class="key-row"><span>Прыжок / Сальто</span><kbd>Enter (Q)</kbd> / <kbd>E</kbd></div>
+          <div class="key-row"><span>Арсенал / Таймер</span><kbd>Tab (B)</kbd> / <kbd>1–5</kbd></div>
+          <div class="key-row"><span>Овердрайв (+35%)</span><kbd>F</kbd></div>
+          <div class="key-row"><span>Вернуться к нейрону</span><kbd>C</kbd> или <kbd>🎯</kbd></div>
+        </div>
+        <div class="hint-banner">
+          <strong>🌀 Совет про Порталы A⇄B:</strong> траектория прицела показывает выход снаряда из второго портала! Выстрел через портал даёт +20% к урону и пробивает врагов за любыми укрытиями.
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn btn-primary btn-compact" style="flex:0 0 auto" data-close-modal>Понятно!</button>
+      </div>
+    </div>
+  </div>
+
+  <script>/*__INLINE_JS__*/</script>
+</body>
+</html>

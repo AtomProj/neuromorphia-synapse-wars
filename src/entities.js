@@ -1,0 +1,1281 @@
+// ============================================================================
+// NEUROMORPHIA: SYNAPSE WARS — Neurons (Worms Idle AI & Roles), Portals & FX
+// ============================================================================
+
+class Neuron {
+  constructor({ id, name, teamIndex, team, x, y, hp, isTargetDummy = false, role = null }) {
+    this.id = id;
+    this.name = name;
+    this.teamIndex = teamIndex;
+    this.team = team;
+    this.x = x;
+    this.y = y;
+    this.vx = 0;
+    this.vy = 0;
+    this.radius = 13.5;
+    this.hp = hp;
+    this.maxHp = hp;
+    this.alive = true;
+    this.dying = false;
+    this.deathTimer = 0;
+    this.isTargetDummy = isTargetDummy;
+    this.role = role || NEURON_ROLES[Math.floor(Math.random() * NEURON_ROLES.length)];
+    this.facing = isTargetDummy ? -1 : 1;
+    this.aimAngle = this.facing === 1 ? -0.42 : Math.PI + 0.42;
+    this.grounded = false;
+    this.tumbling = false;
+    this.tumbleAngle = 0;
+    this.tumbleSpin = 0;
+    this.fallPeakY = y;
+    this.inWater = false;
+    this.portalCooldown = 0;
+
+    // Squash & stretch spring physics
+    this.squashX = 1;
+    this.squashY = 1;
+    this.isWalking = false;
+    this.stepSoundAcc = 0;
+
+    // Worms-style Living Idle Behavior Machine!
+    this.idleAction = 'none'; // none | thinking | nibbling | looking | stretch | dozing
+    this.idleTimer = randRange(2.2, 5.5);
+    this.idleDuration = 0;
+    this.idlePhase = 0;
+    this.nibbleCrumbAcc = 0;
+    this.dangerPanic = false;
+
+    // Procedural organic animation state
+    this.walkPhase = Math.random() * Math.PI * 2;
+    this.breathPhase = Math.random() * Math.PI * 2;
+    this.blinkTimer = randRange(1.5, 4.5);
+    this.blinkDur = 0;
+    this.hurtFlash = 0;
+    this.emotion = 'normal';
+    this.speech = null;
+
+    // 8 branching organic dendrites
+    this.dendrites = Array.from({ length: 8 }, (_, i) => ({
+      baseAngle: (i / 8) * Math.PI * 2 + randRange(-0.14, 0.14),
+      length: randRange(11, 18),
+      forkLen: randRange(5.5, 8.8),
+      forkDir: i % 2 === 0 ? 0.55 : -0.55,
+      phase: randRange(0, Math.PI * 2),
+      speed: randRange(2.3, 4.2),
+      isFoot: i >= 4 && i <= 6,
+      pulsePhase: Math.random() * Math.PI * 2,
+    }));
+
+    this.organelles = Array.from({ length: 4 }, () => ({
+      ang: randRange(0, Math.PI * 2),
+      dist: randRange(3, 7.5),
+      r: randRange(1.2, 2.2),
+      spd: randRange(0.7, 1.5),
+    }));
+
+    // Trailing myelinated axon tail
+    this.tail = Array.from({ length: 5 }, (_, i) => ({
+      x: x - this.facing * (i + 1) * 5,
+      y: y + i * 2,
+    }));
+
+    this.rope = {
+      active: false,
+      ax: 0,
+      ay: 0,
+      length: 0,
+      maxLength: 420,
+    };
+  }
+
+  say(text, duration = 2.4) {
+    this.speech = { text, timer: duration, maxTimer: duration };
+  }
+
+  setAimDirection(dx, dy) {
+    if (Math.abs(dx) > 0.01) {
+      this.facing = dx >= 0 ? 1 : -1;
+    }
+    this.aimAngle = Math.atan2(dy, dx);
+  }
+
+  isSettled() {
+    if (!this.alive) return true;
+    if (this.dying) return false;
+    if (this.rope.active) return false;
+    return this.grounded && !this.tumbling && Math.hypot(this.vx, this.vy) < 18;
+  }
+
+  applyImpulse(ix, iy, triggerTumble = true) {
+    this.vx += ix;
+    this.vy += iy;
+    this.grounded = false;
+    this.idleAction = 'none';
+    this.squashX = 0.82;
+    this.squashY = 1.24;
+    if (triggerTumble && Math.hypot(ix, iy) > 85) {
+      this.tumbling = true;
+      this.tumbleSpin = (ix >= 0 ? 1 : -1) * clamp(Math.hypot(ix, iy) * 0.025, 4, 15);
+      this.fallPeakY = this.y;
+    }
+  }
+
+  damage(amount, game) {
+    if (!this.alive || this.dying) return;
+    // Glial role armor perk (-18% damage)!
+    const armorMult = !this.isTargetDummy && this.role && this.role.id === 'glial' ? 0.82 : 1.0;
+    const dmg = Math.max(1, Math.round(amount * armorMult));
+    this.hp = Math.max(0, this.hp - dmg);
+    this.hurtFlash = 0.45;
+    this.emotion = 'hurt';
+    this.idleAction = 'none';
+    this.squashX = 1.28;
+    this.squashY = 0.76;
+    const tag = armorMult < 1 ? `-${dmg} 🛡️` : `-${dmg}`;
+    game.particles.spawnDamageText(this.x, this.y - 28, tag, '#ff786e');
+
+    if (this.isTargetDummy) {
+      game.onTrainingTargetHit(this, dmg);
+    }
+
+    if (this.hp <= 0) {
+      this.hp = 0;
+      this.dying = true;
+      this.deathTimer = this.isTargetDummy ? 0.45 : 1.05;
+      this.rope.active = false;
+      this.say(
+        this.isTargetDummy
+          ? '🎯 Мишень поражена!'
+          : LAST_WORDS[Math.floor(Math.random() * LAST_WORDS.length)],
+        2.0
+      );
+    }
+  }
+
+  heal(amount, game) {
+    if (!this.alive || this.dying) return;
+    const healed = Math.min(this.maxHp - this.hp, Math.round(amount));
+    if (healed <= 0) return;
+    this.hp += healed;
+    this.emotion = 'happy';
+    game.particles.spawnDamageText(this.x, this.y - 28, `+${healed} HP`, '#4ade80');
+  }
+
+  update(dt, game, input = null) {
+    this.breathPhase += dt * 3.1;
+    if (this.hurtFlash > 0) this.hurtFlash = Math.max(0, this.hurtFlash - dt);
+    if (this.portalCooldown > 0) this.portalCooldown = Math.max(0, this.portalCooldown - dt);
+
+    this.squashX = lerp(this.squashX, 1, 1 - Math.exp(-dt * 14));
+    this.squashY = lerp(this.squashY, 1, 1 - Math.exp(-dt * 14));
+
+    if (this.speech) {
+      this.speech.timer -= dt;
+      if (this.speech.timer <= 0) this.speech = null;
+    }
+
+    this.blinkTimer -= dt;
+    if (this.blinkTimer <= 0) {
+      this.blinkDur = 0.13;
+      this.blinkTimer = randRange(2.2, 5.2);
+    }
+    if (this.blinkDur > 0) this.blinkDur = Math.max(0, this.blinkDur - dt);
+
+    if (this.dying) {
+      this.deathTimer -= dt;
+      this.vx *= 0.92;
+      if (this.deathTimer <= 0) {
+        this.alive = false;
+        this.dying = false;
+        if (this.isTargetDummy) game.onTrainingTargetDestroyed(this);
+        else game.spawnGravestone(this);
+        game.explode(this.x, this.y, 34, 18, 260, null, {
+          isDeathBlast: true,
+          color: this.team.color,
+        });
+      }
+      return;
+    }
+
+    if (!this.alive) return;
+
+    const terrain = game.terrain;
+    const gravity = game.getGravity();
+
+    this._updateTail(dt);
+
+    // Check reactive danger panic (incoming projectile or ticking mine nearby!)
+    this.dangerPanic = false;
+    for (const p of game.projectiles) {
+      if (p.alive && Math.hypot(p.x - this.x, p.y - this.y) < 165) {
+        this.dangerPanic = true;
+        break;
+      }
+    }
+    if (!this.dangerPanic) {
+      for (const m of game.mines) {
+        if (m.alive && m.triggered && Math.hypot(m.x - this.x, m.y - this.y) < 110) {
+          this.dangerPanic = true;
+          break;
+        }
+      }
+    }
+
+    // Contextual emotions
+    if (this.hurtFlash > 0.05) this.emotion = 'hurt';
+    else if (this.vy > 240 || this.tumbling || this.dangerPanic) this.emotion = 'panic';
+    else if (input && input.charging) this.emotion = 'aiming';
+    else this.emotion = 'normal';
+
+    // --- WORMS-STYLE IDLE BEHAVIORS (thinking, nibbling cortex, looking, stretching, dozing!) ---
+    const isBusy =
+      !this.grounded ||
+      this.tumbling ||
+      this.rope.active ||
+      this.dangerPanic ||
+      (input && (input.left || input.right || input.up || input.down || input.charging));
+
+    if (isBusy) {
+      this.idleAction = 'none';
+      this.idleTimer = randRange(2.5, 5.2);
+    } else {
+      this.idleTimer -= dt;
+      this.idlePhase += dt;
+      if (this.idleAction === 'none' && this.idleTimer <= 0) {
+        const isCurrent = game.getActiveNeuron() === this;
+        const pool = isCurrent
+          ? ['thinking', 'looking', 'stretch', 'nibbling']
+          : ['thinking', 'nibbling', 'looking', 'stretch', 'dozing'];
+        this.idleAction = pool[Math.floor(Math.random() * pool.length)];
+        this.idleDuration = randRange(2.4, 4.4);
+        this.idlePhase = 0;
+        this.nibbleCrumbAcc = 0;
+        if (this.idleAction === 'stretch') {
+          this.squashX = 0.86;
+          this.squashY = 1.2;
+          game.particles.spawnBurst(this.x, this.y, this.team.glow, 6, game.settings.particlesMult);
+        }
+      } else if (this.idleAction !== 'none') {
+        this.idleDuration -= dt;
+        // Cute cortical tissue crumbs when nibbling the ground!
+        if (this.idleAction === 'nibbling') {
+          this.nibbleCrumbAcc += dt;
+          if (this.nibbleCrumbAcc >= 0.28) {
+            this.nibbleCrumbAcc = 0;
+            game.particles.spawnSpark(
+              this.x + this.facing * 10,
+              this.y + 8,
+              this.facing * randRange(12, 34),
+              -randRange(28, 56),
+              game.theme.tissueOuter,
+              2.3,
+              0.42
+            );
+          }
+        }
+        if (this.idleDuration <= 0) {
+          this.idleAction = 'none';
+          this.idleTimer = randRange(3.2, 6.8);
+        }
+      }
+    }
+
+    // --- AXON GRAPPLE ROPE ---
+    if (this.rope.active) {
+      this.grounded = false;
+      this.tumbling = false;
+      this.isWalking = false;
+      if (input) {
+        if (input.left) this.vx -= 440 * dt;
+        if (input.right) this.vx += 440 * dt;
+        if (input.up) this.rope.length = Math.max(36, this.rope.length - 200 * dt);
+        if (input.down) this.rope.length = Math.min(this.rope.maxLength, this.rope.length + 200 * dt);
+      }
+      this.vy += gravity * dt;
+      this.vx *= 0.995;
+      this.vy *= 0.995;
+
+      let nx = this.x + this.vx * dt;
+      let ny = this.y + this.vy * dt;
+
+      const dx = nx - this.rope.ax;
+      const dy = ny - this.rope.ay;
+      const d = Math.hypot(dx, dy);
+      if (d > this.rope.length && d > 0.001) {
+        const ux = dx / d;
+        const uy = dy / d;
+        nx = this.rope.ax + ux * this.rope.length;
+        ny = this.rope.ay + uy * this.rope.length;
+        const radial = this.vx * ux + this.vy * uy;
+        if (radial > 0) {
+          this.vx -= radial * ux;
+          this.vy -= radial * uy;
+        }
+      }
+
+      if (this._collidesTerrain(terrain, nx, ny)) {
+        const n = terrain.getSurfaceNormal(nx, ny);
+        const dot = this.vx * n.x + this.vy * n.y;
+        if (dot < 0) {
+          this.vx -= 1.4 * dot * n.x;
+          this.vy -= 1.4 * dot * n.y;
+          this.vx *= 0.65;
+          this.vy *= 0.65;
+        }
+        nx = this.x + n.x * 2;
+        ny = this.y + n.y * 2;
+      }
+
+      this.x = clamp(nx, 22, WORLD_WIDTH - 22);
+      this.y = clamp(ny, 20, WORLD_HEIGHT + 60);
+      if (!terrain.isSolid(this.rope.ax, this.rope.ay)) this.rope.active = false;
+      this._checkPortals(game);
+      this._checkWater(game);
+      return;
+    }
+
+    // Unstick safety
+    if (this._collidesTerrain(terrain, this.x, this.y)) {
+      for (let lift = 1; lift <= 8; lift++) {
+        if (!this._collidesTerrain(terrain, this.x, this.y - lift)) {
+          this.y -= lift;
+          break;
+        }
+      }
+    }
+
+    // --- SMOOTH WALKING & SLOPE CLIMBING ---
+    this.isWalking = false;
+    if (input && this.grounded && !this.tumbling) {
+      const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+      if (moveDir !== 0) {
+        if (this.facing !== moveDir) {
+          this.facing = moveDir;
+          const relY = Math.sin(this.aimAngle);
+          const relX = Math.abs(Math.cos(this.aimAngle)) * this.facing;
+          this.aimAngle = Math.atan2(relY, relX);
+        }
+
+        const roleSpeedMult = !this.isTargetDummy && this.role && this.role.id === 'motor' ? 1.2 : 1.0;
+        const walkSpeed = 130 * roleSpeedMult;
+        const totalMove = moveDir * walkSpeed * dt;
+        const microSteps = Math.max(1, Math.ceil(Math.abs(totalMove) / 1.5));
+        const dxStep = totalMove / microSteps;
+
+        let movedAny = false;
+        for (let m = 0; m < microSteps; m++) {
+          const targetX = clamp(this.x + dxStep, 22, WORLD_WIDTH - 22);
+          let climbed = false;
+          for (let climb = 0; climb <= 14; climb++) {
+            if (!this._collidesWalkBody(terrain, targetX, this.y - climb)) {
+              this.x = targetX;
+              this.y -= climb;
+              climbed = true;
+              movedAny = true;
+              break;
+            }
+          }
+          if (!climbed) break;
+
+          let dropped = 0;
+          while (dropped < 12 && !this._hasFooting(terrain, this.x, this.y + 1)) {
+            this.y += 1;
+            dropped++;
+          }
+          if (dropped >= 12 && !this._hasFooting(terrain, this.x, this.y + 1)) {
+            this.grounded = false;
+            this.vx = moveDir * 48;
+            this.fallPeakY = this.y;
+            break;
+          }
+        }
+
+        if (movedAny) {
+          this.isWalking = true;
+          this.walkPhase += dt * 13.5;
+          this.stepSoundAcc += dt;
+          if (this.stepSoundAcc >= 0.24) {
+            this.stepSoundAcc = 0;
+            game.audio.playFootstep();
+            if (Math.random() < 0.75 * game.settings.particlesMult) {
+              game.particles.spawnSpark(
+                this.x - moveDir * 5,
+                this.y + this.radius - 1,
+                -moveDir * randRange(15, 40),
+                -randRange(18, 42),
+                this.team.glow,
+                1.8,
+                0.28
+              );
+            }
+          }
+          game.onPlayerMoved(this);
+        }
+      }
+    }
+
+    // --- GRAVITY & AIR PHYSICS ---
+    if (!this.grounded) {
+      this.vy += gravity * dt;
+      if (this.y < this.fallPeakY) this.fallPeakY = this.y;
+    } else if (!this.isWalking) {
+      this.vx *= Math.pow(0.015, dt);
+      if (Math.abs(this.vx) < 4) this.vx = 0;
+      if (!this._hasFooting(terrain, this.x, this.y + 2)) {
+        this.grounded = false;
+        this.fallPeakY = this.y;
+      }
+    }
+
+    if (!this.grounded || Math.abs(this.vx) > 4 || Math.abs(this.vy) > 4) {
+      const speed = Math.hypot(this.vx, this.vy);
+      const substeps = Math.max(1, Math.ceil((speed * dt) / 3.5));
+      const sdt = dt / substeps;
+
+      for (let s = 0; s < substeps; s++) {
+        const nextX = clamp(this.x + this.vx * sdt, 20, WORLD_WIDTH - 20);
+        const nextY = this.y + this.vy * sdt;
+
+        if (!this._collidesTerrain(terrain, nextX, nextY)) {
+          this.x = nextX;
+          this.y = nextY;
+          if (this.vy > 12) this.grounded = false;
+        } else {
+          const normal = terrain.getSurfaceNormal(nextX, nextY);
+          const impactSpeed = -(this.vx * normal.x + this.vy * normal.y);
+
+          if (this.tumbling && impactSpeed > 120) {
+            const bounce = 0.38;
+            this.vx += (1 + bounce) * impactSpeed * normal.x;
+            this.vy += (1 + bounce) * impactSpeed * normal.y;
+            this.vx *= 0.74;
+            this.tumbleSpin *= -0.55;
+            this.squashX = 1.24;
+            this.squashY = 0.78;
+            game.audio.playBounce(clamp(impactSpeed / 360, 0.2, 1));
+            if (game.settings.fallDamage && impactSpeed > 330) {
+              const fd = Math.floor((impactSpeed - 310) * 0.085);
+              if (fd > 2) this.damage(fd, game);
+            }
+          } else if (
+            (normal.y < -0.22 && this.vy >= 0) ||
+            (speed < 55 && this._hasFooting(terrain, this.x, this.y + 3))
+          ) {
+            if (this.vy > 90) {
+              this.squashX = 1.22;
+              this.squashY = 0.8;
+              game.audio.playBounce(clamp(this.vy / 450, 0.12, 0.55));
+            }
+            if (game.settings.fallDamage && this.vy > 365) {
+              const fd = Math.floor((this.vy - 345) * 0.08);
+              if (fd > 2) this.damage(fd, game);
+            }
+            this.vy = 0;
+            this.vx *= 0.35;
+            if (Math.abs(this.vx) < 16) this.vx = 0;
+            this.grounded = true;
+            this.tumbling = false;
+            this.tumbleAngle = 0;
+            this.fallPeakY = this.y;
+          } else {
+            if (impactSpeed > 0) {
+              this.vx += 1.05 * impactSpeed * normal.x;
+              this.vy += 1.05 * impactSpeed * normal.y;
+              this.vx *= 0.45;
+              this.vy *= 0.55;
+            }
+            if (Math.hypot(this.vx, this.vy) < 28 && this._hasFooting(terrain, this.x, this.y + 4)) {
+              this.vx = 0;
+              this.vy = 0;
+              this.grounded = true;
+              this.tumbling = false;
+              this.tumbleAngle = 0;
+            }
+          }
+          break;
+        }
+      }
+    }
+
+    if (this.tumbling) {
+      this.tumbleAngle += this.tumbleSpin * dt;
+      if (this.grounded && Math.hypot(this.vx, this.vy) < 40) {
+        this.tumbling = false;
+        this.tumbleAngle = 0;
+      }
+    } else if (this.tumbleAngle !== 0) {
+      this.tumbleAngle *= 0.82;
+      if (Math.abs(this.tumbleAngle) < 0.05) this.tumbleAngle = 0;
+    }
+
+    this._checkPortals(game);
+    this._checkWater(game);
+  }
+
+  _checkPortals(game) {
+    if (this.portalCooldown > 0 || !game.portals || game.portals.length < 2) return;
+    if (this.grounded && Math.hypot(this.vx, this.vy) < 25) return;
+    for (const p of game.portals) {
+      if (!p.partner) continue;
+      if (Math.hypot(this.x - p.x, this.y - p.y) < p.radius + 6) {
+        const dest = p.partner;
+        this.portalCooldown = 1.0;
+        this.rope.active = false;
+        game.particles.spawnBurst(p.x, p.y, p.color, 18);
+        this.x = dest.x;
+        this.y = dest.y;
+        // Preserve velocity with slight upward pop
+        this.vy = Math.min(this.vy, -80);
+        // Reset tail to new position
+        for (const seg of this.tail) {
+          seg.x = this.x;
+          seg.y = this.y;
+        }
+        game.audio.playPortal();
+        game.particles.spawnBurst(dest.x, dest.y, dest.color, 22);
+        game.particles.spawnCallout(dest.x, dest.y - 34, '🌀 ПОРТАЛ!', dest.color);
+        break;
+      }
+    }
+  }
+
+  _updateTail(dt) {
+    let px = this.x - this.facing * 9;
+    let py = this.y + 4;
+    const segLen = 5.2;
+    for (let i = 0; i < this.tail.length; i++) {
+      const seg = this.tail[i];
+      seg.y += 18 * dt;
+      const dx = seg.x - px;
+      const dy = seg.y - py;
+      const d = Math.hypot(dx, dy) || 0.001;
+      seg.x = px + (dx / d) * segLen;
+      seg.y = py + (dy / d) * segLen;
+      px = seg.x;
+      py = seg.y;
+    }
+  }
+
+  _hasFooting(terrain, cx, cy) {
+    const r = this.radius - 2;
+    return (
+      terrain.isSolid(cx, cy + r) ||
+      terrain.isSolid(cx - 5, cy + r) ||
+      terrain.isSolid(cx + 5, cy + r)
+    );
+  }
+
+  _collidesWalkBody(terrain, cx, cy) {
+    const rx = this.radius - 4.5;
+    const ry = this.radius - 2.5;
+    return (
+      terrain.isSolid(cx, cy + ry) ||
+      terrain.isSolid(cx, cy - ry) ||
+      terrain.isSolid(cx + rx, cy) ||
+      terrain.isSolid(cx - rx, cy) ||
+      terrain.isSolid(cx + rx * 0.75, cy - ry * 0.65) ||
+      terrain.isSolid(cx - rx * 0.75, cy - ry * 0.65)
+    );
+  }
+
+  _collidesTerrain(terrain, cx, cy) {
+    const r = this.radius - 2;
+    return (
+      terrain.isSolid(cx, cy + r) ||
+      terrain.isSolid(cx, cy - r) ||
+      terrain.isSolid(cx + r, cy) ||
+      terrain.isSolid(cx - r, cy) ||
+      terrain.isSolid(cx + r * 0.7, cy + r * 0.7) ||
+      terrain.isSolid(cx - r * 0.7, cy + r * 0.7) ||
+      terrain.isSolid(cx + r * 0.7, cy - r * 0.7) ||
+      terrain.isSolid(cx - r * 0.7, cy - r * 0.7)
+    );
+  }
+
+  _checkWater(game) {
+    if (this.y > game.waterLevel + 4 && this.alive) {
+      this.alive = false;
+      this.dying = false;
+      this.inWater = true;
+      this.rope.active = false;
+      this.hp = 0;
+      game.audio.playSplash();
+      game.particles.spawnWaterSplash(this.x, game.waterLevel, game.theme, 28);
+      game.particles.spawnCallout(this.x, game.waterLevel - 40, 'В ЛИКВОР!', '#38f2d8');
+      if (this.isTargetDummy) game.onTrainingTargetDestroyed(this);
+      else game.addKillFeed(`💧 ${this.name} (${this.team.name}) растворился в ликворе!`);
+    }
+  }
+}
+
+// ============================================================================
+// UNIQUE NEUROMORPHIA FEATURE: Linked Synaptic Portals (A ⇄ B Wormholes!)
+// ============================================================================
+class SynapticPortal {
+  constructor(x, y, label, color) {
+    this.x = x;
+    this.y = y;
+    this.label = label; // 'A' or 'B'
+    this.color = color;
+    this.radius = 24;
+    this.partner = null;
+    this.phase = Math.random() * Math.PI * 2;
+    this.flash = 0;
+  }
+
+  update(dt) {
+    this.phase += dt * 3.4;
+    if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 2.5);
+  }
+}
+
+class Projectile {
+  constructor({ type, x, y, vx, vy, owner, weapon, fuse = 3.0, overdrive = false }) {
+    this.type = type;
+    this.x = x;
+    this.y = y;
+    this.vx = vx;
+    this.vy = vy;
+    this.owner = owner;
+    this.weapon = weapon;
+    this.fuse = fuse;
+    this.age = 0;
+    this.alive = true;
+    this.overdrive = overdrive;
+    this.portalBoosted = false;
+    this.portalCooldown = 0;
+    this.radius = type === 'supernova' ? 9.5 : type === 'subcluster' ? 4.8 : 6.8;
+    this.bounces = !!weapon.bounces || type === 'subcluster';
+    this.bounciness = weapon.bounciness || 0.56;
+    this.windAffected = !!weapon.windAffected && !overdrive;
+    this.trail = [];
+    this.spin = randRange(-6, 6);
+    this.angle = Math.atan2(vy, vx);
+    this.choirPlayed = false;
+    this.restTimer = 0;
+  }
+
+  update(dt, game) {
+    if (!this.alive) return;
+    this.age += dt;
+    if (this.portalCooldown > 0) this.portalCooldown = Math.max(0, this.portalCooldown - dt);
+
+    const gravity = game.getGravity();
+    const wind = this.windAffected ? game.wind : 0;
+
+    this.vx += wind * dt;
+    this.vy += gravity * dt;
+
+    this.trail.push({ x: this.x, y: this.y, life: 1.0 });
+    if (this.trail.length > 26) this.trail.shift();
+    for (const t of this.trail) t.life -= dt * 3.2;
+
+    if (Math.random() < 0.72 * game.settings.particlesMult) {
+      game.particles.spawnSpark(
+        this.x,
+        this.y,
+        -this.vx * 0.08 + randRange(-25, 25),
+        -this.vy * 0.08 + randRange(-25, 25),
+        this.portalBoosted ? '#fde047' : this.overdrive ? '#fef08a' : this.weapon.color,
+        randRange(1.8, 3.8),
+        0.38
+      );
+    }
+
+    if (this.type === 'grenade' || this.type === 'cluster') {
+      this.fuse -= dt;
+      if (this.fuse <= 0) {
+        this.detonate(game);
+        return;
+      }
+    } else if (this.type === 'supernova') {
+      const spd = Math.hypot(this.vx, this.vy);
+      if (spd < 38 && this.age > 0.35) {
+        this.restTimer += dt;
+        if (!this.choirPlayed && this.restTimer > 0.25) {
+          this.choirPlayed = true;
+          game.audio.playChoir();
+          game.particles.spawnCallout(this.x, this.y - 36, '✨ СВЕРХНОВАЯ! ✨', '#fef08a');
+        }
+        if (this.restTimer >= 1.45) {
+          this.detonate(game);
+          return;
+        }
+      }
+      if (this.age > 8.5) {
+        this.detonate(game);
+        return;
+      }
+    }
+
+    const speed = Math.hypot(this.vx, this.vy);
+    const steps = Math.max(1, Math.ceil((speed * dt) / 3));
+    const sdt = dt / steps;
+
+    for (let i = 0; i < steps; i++) {
+      const nx = this.x + this.vx * sdt;
+      const ny = this.y + this.vy * sdt;
+
+      if (nx < -80 || nx > WORLD_WIDTH + 80 || ny < -450) {
+        this.alive = false;
+        return;
+      }
+
+      if (ny >= game.waterLevel) {
+        this.alive = false;
+        game.audio.playSplash();
+        game.particles.spawnWaterSplash(nx, game.waterLevel, game.theme, 18);
+        return;
+      }
+
+      // Check Linked Synaptic Portals (A ⇄ B)!
+      if (this.portalCooldown <= 0 && game.portals && game.portals.length >= 2) {
+        let warped = false;
+        for (const p of game.portals) {
+          if (!p.partner) continue;
+          if (Math.hypot(nx - p.x, ny - p.y) < p.radius + 4) {
+            const dest = p.partner;
+            p.flash = 1.0;
+            dest.flash = 1.0;
+            this.portalCooldown = 0.35;
+            this.portalBoosted = true;
+            this.trail = [];
+            const dir = Math.atan2(this.vy, this.vx);
+            this.x = dest.x + Math.cos(dir) * (dest.radius + 8);
+            this.y = dest.y + Math.sin(dir) * (dest.radius + 8);
+            game.audio.playPortal();
+            game.particles.spawnBurst(p.x, p.y, p.color, 18);
+            game.particles.spawnBurst(dest.x, dest.y, dest.color, 22);
+            game.particles.spawnCallout(dest.x, dest.y - 32, '🌀 ПОРТАЛЬНЫЙ УДАР +20%!', dest.color);
+            if (this.owner) {
+              const team = game.teams[this.owner.teamIndex];
+              if (team) team.charge = Math.min(100, team.charge + 18);
+            }
+            warped = true;
+            break;
+          }
+        }
+        if (warped) break;
+      }
+
+      if (!this.bounces || this.type === 'subcluster') {
+        for (const n of game.neurons) {
+          if (!n.alive || n.dying) continue;
+          if (n === this.owner && this.age < 0.16) continue;
+          if (Math.hypot(nx - n.x, ny - n.y) < n.radius + this.radius) {
+            this.x = nx;
+            this.y = ny;
+            this.detonate(game, true);
+            return;
+          }
+        }
+      }
+
+      for (const node of game.synapseNodes) {
+        if (!node.active) continue;
+        if (Math.hypot(nx - node.x, ny - node.y) < node.radius + this.radius) {
+          this.x = nx;
+          this.y = ny;
+          this.detonate(game, false);
+          return;
+        }
+      }
+
+      if (game.terrain.isSolid(nx, ny)) {
+        if (this.bounces && this.type !== 'subcluster') {
+          const norm = game.terrain.getSurfaceNormal(nx, ny);
+          const dot = this.vx * norm.x + this.vy * norm.y;
+          if (dot < 0) {
+            this.vx -= (1 + this.bounciness) * dot * norm.x;
+            this.vy -= (1 + this.bounciness) * dot * norm.y;
+            this.vx *= 0.86;
+            this.vy *= 0.86;
+            this.spin = (this.vx >= 0 ? 1 : -1) * clamp(Math.hypot(this.vx, this.vy) * 0.04, 1, 14);
+            if (Math.abs(dot) > 45) game.audio.playBounce(clamp(Math.abs(dot) / 380, 0.25, 1));
+          }
+          this.x = nx + norm.x * 2.5;
+          this.y = ny + norm.y * 2.5;
+          break;
+        } else {
+          this.x = nx;
+          this.y = ny;
+          this.detonate(game, false);
+          return;
+        }
+      }
+
+      this.x = nx;
+      this.y = ny;
+    }
+
+    this.angle = this.bounces ? this.angle + this.spin * dt : Math.atan2(this.vy, this.vx);
+  }
+
+  detonate(game, directHit = false) {
+    if (!this.alive) return;
+    this.alive = false;
+
+    const sensoryBoost =
+      directHit && this.owner && this.owner.role && this.owner.role.id === 'sensory' ? 1.2 : 1.0;
+    const portalBoost = this.portalBoosted ? 1.2 : 1.0;
+    const dmgMult = (this.overdrive ? 1.35 : 1.0) * game.activeBioEvent.dmgMult * portalBoost * sensoryBoost;
+    const radMult = (this.overdrive ? 1.18 : 1.0) * (this.portalBoosted ? 1.12 : 1.0);
+
+    if (this.type === 'cluster') {
+      game.explode(
+        this.x,
+        this.y,
+        this.weapon.blastRadius * radMult,
+        this.weapon.damage * dmgMult,
+        this.weapon.knockback,
+        this.owner,
+        { color: this.weapon.color, overdrive: this.overdrive, directHit }
+      );
+      const count = this.weapon.subCount || 5;
+      for (let i = 0; i < count; i++) {
+        const spread = -Math.PI * 0.82 + (i / (count - 1)) * Math.PI * 0.64 + randRange(-0.08, 0.08);
+        const spd = randRange(230, 390);
+        game.projectiles.push(
+          new Projectile({
+            type: 'subcluster',
+            x: this.x + Math.cos(spread) * 10,
+            y: this.y + Math.sin(spread) * 10 - 6,
+            vx: Math.cos(spread) * spd,
+            vy: Math.sin(spread) * spd - 90,
+            owner: this.owner,
+            weapon: {
+              ...this.weapon,
+              bounces: false,
+              damage: this.weapon.subDamage,
+              blastRadius: this.weapon.subRadius,
+              knockback: 310,
+            },
+            overdrive: this.overdrive,
+          })
+        );
+      }
+      return;
+    }
+
+    game.explode(
+      this.x,
+      this.y,
+      this.weapon.blastRadius * radMult,
+      this.weapon.damage * dmgMult,
+      this.weapon.knockback,
+      this.owner,
+      {
+        color: this.portalBoosted || this.overdrive ? '#fef08a' : this.weapon.color,
+        overdrive: this.overdrive,
+        directHit,
+        isSupernova: this.type === 'supernova',
+      }
+    );
+  }
+}
+
+class BioMine {
+  constructor(x, y, owner) {
+    this.x = x;
+    this.y = y;
+    this.vx = 0;
+    this.vy = 0;
+    this.owner = owner;
+    this.alive = true;
+    this.armed = false;
+    this.armTimer = 2.0;
+    this.triggered = false;
+    this.fuse = 1.35;
+    this.pulse = 0;
+    this.beepAcc = 0;
+  }
+
+  update(dt, game) {
+    if (!this.alive) return;
+    this.pulse += dt * (this.triggered ? 18 : 4);
+
+    if (!game.terrain.isSolid(this.x, this.y + 7)) {
+      this.vy += game.getGravity() * dt;
+      this.y += this.vy * dt;
+      this.x += this.vx * dt;
+      if (this.y >= game.waterLevel) {
+        this.alive = false;
+        game.particles.spawnWaterSplash(this.x, game.waterLevel, game.theme, 10);
+        return;
+      }
+    } else {
+      this.vy = 0;
+      this.vx *= 0.8;
+    }
+
+    if (!this.armed) {
+      this.armTimer -= dt;
+      if (this.armTimer <= 0) this.armed = true;
+      return;
+    }
+
+    if (!this.triggered) {
+      for (const n of game.neurons) {
+        if (!n.alive || n.dying) continue;
+        if (Math.hypot(n.x - this.x, n.y - this.y) < 46) {
+          this.triggered = true;
+          game.audio.playTick(true);
+          break;
+        }
+      }
+    } else {
+      this.fuse -= dt;
+      this.beepAcc += dt;
+      if (this.beepAcc >= 0.24) {
+        this.beepAcc = 0;
+        game.audio.playTick(true);
+      }
+      if (this.fuse <= 0) {
+        this.alive = false;
+        const w = WEAPON_BY_ID.mine;
+        game.explode(this.x, this.y, w.blastRadius, w.damage, w.knockback, this.owner, {
+          color: w.color,
+        });
+      }
+    }
+  }
+}
+
+class NeuroCrate {
+  constructor(x, y, kind) {
+    this.x = x;
+    this.y = y;
+    this.vy = 45;
+    this.kind = kind;
+    this.alive = true;
+    this.parachuting = true;
+    this.bob = Math.random() * Math.PI * 2;
+  }
+
+  update(dt, game) {
+    if (!this.alive) return;
+    this.bob += dt * 3.2;
+
+    if (!game.terrain.isSolid(this.x, this.y + 12)) {
+      if (this.parachuting) {
+        this.vy = 62;
+        this.x = clamp(this.x + game.wind * 0.14 * dt, 60, WORLD_WIDTH - 60);
+      } else {
+        this.vy += game.getGravity() * dt;
+      }
+      this.y += this.vy * dt;
+      if (this.y >= game.waterLevel) {
+        this.alive = false;
+        game.particles.spawnWaterSplash(this.x, game.waterLevel, game.theme, 10);
+        return;
+      }
+    } else {
+      this.parachuting = false;
+      this.vy = 0;
+    }
+
+    for (const n of game.neurons) {
+      if (!n.alive || n.dying || n.isTargetDummy) continue;
+      if (Math.hypot(n.x - this.x, n.y - this.y) < 26) {
+        this.collect(n, game);
+        return;
+      }
+    }
+  }
+
+  collect(neuron, game) {
+    this.alive = false;
+    game.audio.playPickup();
+    const team = game.teams[neuron.teamIndex];
+
+    if (this.kind === 'medkit') {
+      neuron.heal(35, game);
+      game.addKillFeed(`💊 ${neuron.name} подобрал Дофамин (+35 HP)`);
+    } else if (this.kind === 'overdrive') {
+      team.charge = Math.min(100, team.charge + 55);
+      game.particles.spawnDamageText(neuron.x, neuron.y - 30, '+55% ЗАРЯД ⚡', '#fef08a');
+      game.addKillFeed(`⚡ ${neuron.name} усилил Овердрайв команды!`);
+    } else {
+      const rarePool = ['supernova', 'airstrike', 'cluster', 'teleport', 'rope'];
+      const pickedId = rarePool[Math.floor(Math.random() * rarePool.length)];
+      const w = WEAPON_BY_ID[pickedId];
+      team.ammo[pickedId] = (team.ammo[pickedId] || 0) + 1;
+      game.particles.spawnDamageText(neuron.x, neuron.y - 30, `+1 ${w.short}`, '#67e8f9');
+      game.addKillFeed(`📦 ${neuron.name} нашёл: ${w.icon} ${w.name}`);
+    }
+    game.particles.spawnBurst(this.x, this.y, '#7efce9', 16);
+    game.syncHud();
+  }
+}
+
+class SynapseNode {
+  constructor(x, y) {
+    this.x = x;
+    this.y = y;
+    this.radius = 15;
+    this.active = true;
+    this.cooldown = 0;
+    this.phase = Math.random() * Math.PI * 2;
+  }
+
+  update(dt) {
+    this.phase += dt * 3.5;
+    if (this.cooldown > 0) this.cooldown = Math.max(0, this.cooldown - dt);
+  }
+
+  trigger(game, owner) {
+    if (!this.active || this.cooldown > 0) return;
+    this.active = false;
+    game.audio.playZap();
+    game.onSynapseNodeTriggered();
+
+    let target = null;
+    let bestDist = 370;
+    for (const n of game.neurons) {
+      if (!n.alive || n.dying) continue;
+      const d = Math.hypot(n.x - this.x, n.y - this.y);
+      const isEnemy = !owner || n.teamIndex !== owner.teamIndex;
+      const score = isEnemy ? d : d + 140;
+      if (d < 370 && score < bestDist) {
+        bestDist = score;
+        target = n;
+      }
+    }
+
+    game.particles.spawnBurst(this.x, this.y, '#67e8f9', 24);
+    game.particles.spawnCallout(this.x, this.y - 26, '⚡ ЦЕПНОЙ РЕЗОНАНС!', '#67e8f9');
+
+    if (target) {
+      game.particles.spawnLightning(this.x, this.y, target.x, target.y, '#7efce9');
+      target.damage(24, game);
+      const ang = Math.atan2(target.y - this.y, target.x - this.x);
+      target.applyImpulse(Math.cos(ang) * 260, Math.sin(ang) * 240 - 110, true);
+      if (owner) {
+        const team = game.teams[owner.teamIndex];
+        team.charge = Math.min(100, team.charge + 25);
+      }
+      game.addKillFeed(`🔗 Цепной резонанс ударил ${target.name} (-24 HP)!`);
+    }
+
+    for (const other of game.synapseNodes) {
+      if (other !== this && other.active && Math.hypot(other.x - this.x, other.y - this.y) < 340) {
+        game.particles.spawnLightning(this.x, this.y, other.x, other.y, '#a5f3fc');
+        other.trigger(game, owner);
+        break;
+      }
+    }
+  }
+}
+
+class ParticleSystem {
+  constructor() {
+    this.sparks = [];
+    this.rings = [];
+    this.lightnings = [];
+    this.texts = [];
+    this.debris = [];
+    this.smoke = [];
+    this.embers = [];
+  }
+
+  clear() {
+    this.sparks.length = 0;
+    this.rings.length = 0;
+    this.lightnings.length = 0;
+    this.texts.length = 0;
+    this.debris.length = 0;
+    this.smoke.length = 0;
+    this.embers.length = 0;
+  }
+
+  spawnSpark(x, y, vx, vy, color, size = 3, life = 0.6) {
+    if (this.sparks.length > 560) return;
+    this.sparks.push({ x, y, vx, vy, color, size, life, maxLife: life });
+  }
+
+  spawnBurst(x, y, color, count = 20, mult = 1.0) {
+    const n = Math.max(4, Math.round(count * mult));
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = randRange(45, 290);
+      this.spawnSpark(
+        x,
+        y,
+        Math.cos(a) * spd,
+        Math.sin(a) * spd - 40,
+        color,
+        randRange(2, 5.2),
+        randRange(0.35, 0.9)
+      );
+    }
+  }
+
+  spawnExplosion(x, y, radius, color, theme, mult = 1.0) {
+    this.rings.push({ x, y, r: 8, maxR: radius * 1.5, color, life: 0.44, maxLife: 0.44 });
+    this.rings.push({ x, y, r: 4, maxR: radius * 0.98, color: '#ffffff', life: 0.25, maxLife: 0.25 });
+
+    // Glowing crater rim embers that smolder gently for 4.5s
+    this.embers.push({ x, y, r: radius, color: theme.scorchInner, life: 4.5, maxLife: 4.5 });
+    if (this.embers.length > 14) this.embers.shift();
+
+    const smokeCount = Math.round((5 + radius * 0.12) * mult);
+    for (let i = 0; i < smokeCount; i++) {
+      if (this.smoke.length > 90) break;
+      const a = Math.random() * Math.PI * 2;
+      const d = randRange(0, radius * 0.45);
+      this.smoke.push({
+        x: x + Math.cos(a) * d,
+        y: y + Math.sin(a) * d,
+        vx: Math.cos(a) * randRange(12, 42),
+        vy: -randRange(22, 62),
+        r: randRange(radius * 0.22, radius * 0.44),
+        life: randRange(0.7, 1.35),
+        maxLife: 1.35,
+      });
+    }
+
+    const sparkCount = Math.round((28 + radius * 0.48) * mult);
+    for (let i = 0; i < sparkCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = randRange(70, radius * 6.5);
+      const col = i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? color : theme.scorchInner;
+      this.spawnSpark(
+        x + Math.cos(a) * randRange(0, radius * 0.25),
+        y + Math.sin(a) * randRange(0, radius * 0.25),
+        Math.cos(a) * spd,
+        Math.sin(a) * spd - 60,
+        col,
+        randRange(2.2, 6.2),
+        randRange(0.35, 1.05)
+      );
+    }
+
+    const debrisCount = Math.round((10 + radius * 0.18) * mult);
+    for (let i = 0; i < debrisCount; i++) {
+      if (this.debris.length > 200) break;
+      const a = randRange(-Math.PI, 0);
+      const spd = randRange(95, 360);
+      this.debris.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd + randRange(-60, 60),
+        vy: Math.sin(a) * spd - randRange(45, 145),
+        size: randRange(3, 6.8),
+        rot: Math.random() * Math.PI * 2,
+        vrot: randRange(-10, 10),
+        color: i % 2 === 0 ? theme.tissueOuter : theme.tissueMid,
+        life: randRange(0.8, 1.6),
+        maxLife: 1.6,
+      });
+    }
+  }
+
+  spawnWaterSplash(x, y, theme, count = 20) {
+    for (let i = 0; i < count; i++) {
+      const a = randRange(-Math.PI * 0.92, -Math.PI * 0.08);
+      const spd = randRange(85, 330);
+      this.spawnSpark(
+        x + randRange(-14, 14),
+        y,
+        Math.cos(a) * spd,
+        Math.sin(a) * spd,
+        i % 2 === 0 ? theme.waterFoam : theme.waterTop,
+        randRange(2.5, 5.6),
+        randRange(0.5, 1.05)
+      );
+    }
+  }
+
+  spawnLightning(x1, y1, x2, y2, color = '#7efce9') {
+    const segs = 10;
+    const pts = [{ x: x1, y: y1 }];
+    for (let i = 1; i < segs; i++) {
+      const t = i / segs;
+      pts.push({
+        x: lerp(x1, x2, t) + randRange(-18, 18),
+        y: lerp(y1, y2, t) + randRange(-18, 18),
+      });
+    }
+    pts.push({ x: x2, y: y2 });
+    this.lightnings.push({ pts, color, life: 0.42, maxLife: 0.42 });
+  }
+
+  spawnDamageText(x, y, text, color) {
+    this.texts.push({ x, y, text, color, vy: -48, life: 1.45, maxLife: 1.45, big: false });
+  }
+
+  spawnCallout(x, y, text, color) {
+    this.texts.push({ x, y, text, color, vy: -32, life: 1.85, maxLife: 1.85, big: true });
+  }
+
+  update(dt, gravity) {
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const p = this.sparks[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        this.sparks.splice(i, 1);
+        continue;
+      }
+      p.vy += gravity * 0.42 * dt;
+      p.vx *= 0.985;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+
+    for (let i = this.smoke.length - 1; i >= 0; i--) {
+      const sm = this.smoke[i];
+      sm.life -= dt;
+      if (sm.life <= 0) {
+        this.smoke.splice(i, 1);
+        continue;
+      }
+      sm.x += sm.vx * dt;
+      sm.y += sm.vy * dt;
+      sm.r += 16 * dt;
+    }
+
+    for (let i = this.embers.length - 1; i >= 0; i--) {
+      this.embers[i].life -= dt;
+      if (this.embers[i].life <= 0) this.embers.splice(i, 1);
+    }
+
+    for (let i = this.debris.length - 1; i >= 0; i--) {
+      const d = this.debris[i];
+      d.life -= dt;
+      if (d.life <= 0) {
+        this.debris.splice(i, 1);
+        continue;
+      }
+      d.vy += gravity * 0.92 * dt;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.rot += d.vrot * dt;
+    }
+
+    for (let i = this.rings.length - 1; i >= 0; i--) {
+      const r = this.rings[i];
+      r.life -= dt;
+      if (r.life <= 0) {
+        this.rings.splice(i, 1);
+        continue;
+      }
+      const p = 1 - r.life / r.maxLife;
+      r.r = lerp(8, r.maxR, 1 - Math.pow(1 - p, 3));
+    }
+
+    for (let i = this.lightnings.length - 1; i >= 0; i--) {
+      this.lightnings[i].life -= dt;
+      if (this.lightnings[i].life <= 0) this.lightnings.splice(i, 1);
+    }
+
+    for (let i = this.texts.length - 1; i >= 0; i--) {
+      const t = this.texts[i];
+      t.life -= dt;
+      if (t.life <= 0) {
+        this.texts.splice(i, 1);
+        continue;
+      }
+      t.y += t.vy * dt;
+      t.vy *= 0.96;
+    }
+  }
+}
