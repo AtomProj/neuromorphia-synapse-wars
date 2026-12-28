@@ -228,10 +228,12 @@ class SynapseGame {
     if (customSpots) {
       ({ pAx, pAy, pBx, pBy } = customSpots);
     } else {
-      pAx = randRange(360, 680);
-      pAy = Math.max(150, this.terrain.findSurfaceY(pAx, 40, this.waterLevel - 80) - 95);
-      pBx = randRange(1320, 1640);
-      pBy = Math.max(150, this.terrain.findSurfaceY(pBx, 40, this.waterLevel - 80) - 95);
+      const a = this.terrain.findOpenAirPoint(300, 740, this.waterLevel, 28);
+      const b = this.terrain.findOpenAirPoint(1260, 1700, this.waterLevel, 28);
+      pAx = a.x;
+      pAy = a.y;
+      pBx = b.x;
+      pBy = b.y;
     }
     const pA = new SynapticPortal(pAx, pAy, 'A', '#38f2d8');
     const pB = new SynapticPortal(pBx, pBy, 'B', '#fbbf24');
@@ -939,6 +941,16 @@ class SynapseGame {
       return;
     }
 
+    // Sudden Death tide rise: immediately drown submerged neurons BEFORE choosing next team/neuron!
+    if (this.suddenDeath && this.turnNumber > 0) {
+      this.waterLevel = Math.max(260, this.waterLevel - 28);
+      this.particles.spawnCallout(this.camera.x, this.waterLevel - 40, '⚠️ ПРИЛИВ ЛИКВОРА!', '#fb7165');
+      this.addKillFeed('🌊 Внезапная смерть: уровень ликвора поднялся!');
+      for (const n of this.neurons) {
+        if (n.alive && !n.dying) n._checkWater(this);
+      }
+    }
+
     // Check alliance side win condition (supports Co-op alliances!)
     const aliveSides = new Set(
       this.neurons.filter((n) => n.alive && !n.dying).map((n) => n.side)
@@ -958,12 +970,6 @@ class SynapseGame {
 
     this.turnNumber++;
 
-    if (this.suddenDeath) {
-      this.waterLevel = Math.max(260, this.waterLevel - 28);
-      this.particles.spawnCallout(this.camera.x, this.waterLevel - 40, '⚠️ ПРИЛИВ ЛИКВОРА!', '#fb7165');
-      this.addKillFeed('🌊 Внезапная смерть: уровень ликвора поднялся!');
-    }
-
     if (this._activeSetting('synapseFeatures') && this.turnNumber > 1 && this.turnNumber % 3 === 1) {
       const nextEv = BIO_EVENTS[Math.floor(nextRand() * BIO_EVENTS.length)];
       this.activeBioEvent = nextEv;
@@ -977,7 +983,7 @@ class SynapseGame {
     const crateFreq = this._activeSetting('crateFrequency');
     const crateChance = crateFreq === 'frequent' ? 0.58 : crateFreq === 'normal' ? 0.34 : 0;
     if (this.turnNumber > 1 && this.crates.length < 3 && nextRand() < crateChance) {
-      this._spawnCrate();
+      this._spawnCrate(false);
     }
 
     for (let step = 1; step <= this.teams.length; step++) {
@@ -1161,13 +1167,37 @@ class SynapseGame {
     this.wind = randRange(-maxW, maxW) * this.activeBioEvent.windMult;
   }
 
-  _spawnCrate() {
-    const x = randRange(210, WORLD_WIDTH - 210);
-    const y = this.terrain.isCavern ? 290 : 55;
+  _spawnCrate(preferViewport = false) {
+    let minX = 180;
+    let maxX = WORLD_WIDTH - 180;
+    if (preferViewport && this.renderer && this.camera) {
+      const halfVis = ((this.renderer.viewW || 1280) * 0.5) / Math.max(0.45, this.camera.zoom);
+      minX = clamp(this.camera.x - halfVis * 0.72, 160, WORLD_WIDTH - 240);
+      maxX = clamp(this.camera.x + halfVis * 0.72, minX + 80, WORLD_WIDTH - 160);
+    }
+    const spot = this.terrain.findCrateDropSpot(this.waterLevel, minX, maxX);
     const roll = nextRand();
     const kind = roll < 0.42 ? 'medkit' : roll < 0.78 ? 'weapon' : 'overdrive';
-    this.crates.push(new NeuroCrate(x, y, kind));
+    const crate = new NeuroCrate(spot.x, spot.y, kind);
+    this.crates.push(crate);
     this.addKillFeed('📦 Сброшена Нейро-капсула!');
+    return crate;
+  }
+
+  dropCrateOnDemand() {
+    if (this.inLobby || this.paused || this.phase === 'game_over') return false;
+    if (this.isOnline && !this.isLocalControllerForActive()) return false;
+    if (this.crates.length >= 6) {
+      const cx = this.activeNeuron ? this.activeNeuron.x : this.camera.x;
+      const cy = this.activeNeuron ? this.activeNeuron.y - 42 : this.camera.y;
+      this.particles.spawnCallout(cx, cy, 'Макс. 6 капсул на карте!', '#fbbf24');
+      return false;
+    }
+    const crate = this._spawnCrate(true);
+    this.audio.playPickup();
+    this.particles.spawnCallout(crate.x, crate.y + 18, '📦 Парашют-капсула!', '#fef08a');
+    this.syncHud();
+    return true;
   }
 
   selectWeapon(weaponId, silent = false) {
@@ -1503,6 +1533,22 @@ class SynapseGame {
 
     // Myelin Bridge construction (free offline/training; consumes turn online for exact replay sync)
     if (w.category === 'girder') {
+      const cosA = Math.cos(-n.aimAngle);
+      const sinA = Math.sin(-n.aimAngle);
+      const halfL = 74 + 14;
+      const halfT = 9 + 14;
+      const overlapsNeuron = this.neurons.some((unit) => {
+        if (!unit.alive || unit.dying) return false;
+        const dx = unit.x - wx;
+        const dy = unit.y - wy;
+        const lx = dx * cosA - dy * sinA;
+        const ly = dx * sinA + dy * cosA;
+        return Math.abs(lx) <= halfL && Math.abs(ly) <= halfT;
+      });
+      if (overlapsNeuron) {
+        this.particles.spawnCallout(wx, wy - 24, 'НЕЛЬЗЯ НА НЕЙРОН!', '#fb7165');
+        return;
+      }
       if (Number.isFinite(team.ammo[w.id])) team.ammo[w.id]--;
       this.terrain.buildGirder(wx, wy, n.aimAngle, 148, 18, this.theme);
       this.audio.playBounce(0.75);
@@ -1804,7 +1850,7 @@ class SynapseGame {
       fl.delay -= simDt;
       if (fl.delay <= 0) {
         const o = fl.owner;
-        if (o && o.alive) {
+        if (o && o.alive && !o.dying) {
           this.projectiles.push(
             new Projectile({
               type: 'flame',
@@ -1823,28 +1869,38 @@ class SynapseGame {
       }
     }
 
-    if (this.drillTimer > 0 && this.activeNeuron && this.activeNeuron.alive) {
-      this.drillTimer -= simDt;
+    if (this.drillTimer > 0 && this.activeNeuron && this.activeNeuron.alive && !this.activeNeuron.dying) {
       const n = this.activeNeuron;
-      const dx = Math.cos(this.drillAngle);
-      const dy = Math.sin(this.drillAngle);
-      n.x = clamp(n.x + dx * 105 * simDt, 28, WORLD_WIDTH - 28);
-      n.y = clamp(n.y + dy * 105 * simDt, 28, this.waterLevel - 14);
-      n.vx = 0;
-      n.vy = 0;
-      this.terrain.carveCrater(n.x + dx * 12, n.y + dy * 12, 22, this.theme);
-      if (Math.random() < 0.7) {
-        this.particles.spawnSpark(
-          n.x + dx * 14,
-          n.y + dy * 14,
-          -dx * 120 + randRange(-50, 50),
-          -dy * 120 + randRange(-50, 50),
-          '#f472b6',
-          3.5,
-          0.35
-        );
+      if (n.y >= this.waterLevel - 4) {
+        this.drillTimer = 0;
+        n._checkWater(this);
+      } else {
+        this.drillTimer -= simDt;
+        const dx = Math.cos(this.drillAngle);
+        const dy = Math.sin(this.drillAngle);
+        n.x = clamp(n.x + dx * 105 * simDt, 28, WORLD_WIDTH - 28);
+        n.y = Math.max(28, n.y + dy * 105 * simDt);
+        n.vx = 0;
+        n.vy = 0;
+        this.terrain.carveCrater(n.x + dx * 12, n.y + dy * 12, 22, this.theme);
+        if (Math.random() < 0.7) {
+          this.particles.spawnSpark(
+            n.x + dx * 14,
+            n.y + dy * 14,
+            -dx * 120 + randRange(-50, 50),
+            -dy * 120 + randRange(-50, 50),
+            '#f472b6',
+            3.5,
+            0.35
+          );
+        }
+        if (n.y >= this.waterLevel - 4) {
+          this.drillTimer = 0;
+          n._checkWater(this);
+        } else if (this.drillTimer <= 0) {
+          this._enterRetreat(2.5);
+        }
       }
-      if (this.drillTimer <= 0) this._enterRetreat(2.5);
     }
 
     let activeInput = null;
@@ -1963,6 +2019,24 @@ class SynapseGame {
     for (const portal of this.portals) portal.update(simDt);
     this.particles.update(simDt, this.getGravity());
 
+    // Stop drilling immediately if the active neuron dies or drowns
+    if (this.drillTimer > 0 && (!this.activeNeuron || !this.activeNeuron.alive || this.activeNeuron.dying)) {
+      this.drillTimer = 0;
+    }
+
+    // Bug #2 fix: if active neuron drowned/died during aiming/charging/retreat (incl. Sudden Death or ∞ timer),
+    // immediately transition to resolving so the turn passes cleanly!
+    if (
+      (this.phase === 'aiming' || this.phase === 'charging' || this.phase === 'retreat') &&
+      (!this.activeNeuron || !this.activeNeuron.alive || this.activeNeuron.dying)
+    ) {
+      this.audio.stopCharge();
+      this.chargePower = 0;
+      this.phase = 'resolving';
+      this.resolveGrace = this.isTraining ? 0.45 : 0.8;
+      this.resolveElapsed = 0;
+    }
+
     if (
       this.phase === 'firing' &&
       this.projectiles.length === 0 &&
@@ -1984,10 +2058,11 @@ class SynapseGame {
     if (this.phase === 'resolving') {
       this.resolveElapsed = (this.resolveElapsed || 0) + simDt;
       const anyActiveMine = this.mines.some((m) => m.triggered);
+      const anyDying = this.neurons.some((n) => n.dying);
       const anyMoving = this.neurons.some((n) => !n.isSettled());
-      const maxResolve = this.isTraining ? 1.8 : 4.2;
+      const maxResolve = anyDying ? 8.0 : this.isTraining ? 1.8 : 4.2;
       if (
-        (this.projectiles.length === 0 && this.sheeps.length === 0 && !anyActiveMine && !anyMoving) ||
+        (this.projectiles.length === 0 && this.sheeps.length === 0 && !anyActiveMine && !anyDying && !anyMoving) ||
         (this.projectiles.length === 0 && this.sheeps.length === 0 && !anyActiveMine && this.resolveElapsed >= maxResolve)
       ) {
         this.resolveGrace -= simDt;
@@ -2088,7 +2163,11 @@ class SynapseGame {
 
     if (n.rope.active) {
       n.rope.active = false;
-      n.vy -= 120;
+      n.vy = Math.min(n.vy * 0.6 - 220, -295);
+      n.vx = clamp(n.vx * 1.08 + n.facing * 65, -360, 360);
+      n._resolveOverlap(this.terrain);
+      n.squashX = 0.8;
+      n.squashY = 1.24;
       this.audio.playJump(false);
       return;
     }
@@ -2143,6 +2222,11 @@ class SynapseGame {
       }
       if (e.code === 'KeyF') {
         if (this.isLocalHumanTurn()) this.activateOverdrive();
+        return;
+      }
+      if (e.code === 'KeyK') {
+        this.audio.ensureContext();
+        this.dropCrateOnDemand();
         return;
       }
       if (e.code === 'Enter' || e.code === 'KeyQ') {

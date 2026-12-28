@@ -1374,6 +1374,32 @@ kbd {
   background: rgba(56, 189, 248, 0.28);
 }
 
+.btn-crate-drop {
+  border-color: rgba(254, 240, 138, 0.45);
+  color: #fef08a;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.btn-crate-drop:hover:not(:disabled) {
+  background: rgba(254, 240, 138, 0.16);
+  border-color: rgba(254, 240, 138, 0.72);
+}
+
+.pill-group-maps {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 680px) {
+  .pill-group-maps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .btn-crate-drop {
+    padding: 6px 8px;
+    font-size: 0.76rem;
+  }
+}
+
 .acct-error {
   font-size: 0.78rem;
   color: var(--danger);
@@ -1677,11 +1703,15 @@ kbd {
 
       <div class="lobby-section">
         <span class="section-label">Ландшафт мозга</span>
-        <div class="pill-group">
+        <div class="pill-group pill-group-maps">
           <button type="button" class="pill-btn" data-quick-map="cortex">Извилины Коры</button>
           <button type="button" class="pill-btn" data-quick-map="bridges">Мозолистое Тело</button>
           <button type="button" class="pill-btn" data-quick-map="cavern">Пещера Ствола</button>
           <button type="button" class="pill-btn" data-quick-map="islands">Острова</button>
+          <button type="button" class="pill-btn" data-quick-map="canyon">Каньон</button>
+          <button type="button" class="pill-btn" data-quick-map="hippocampus">Гиппокамп</button>
+          <button type="button" class="pill-btn" data-quick-map="towers">Башни</button>
+          <button type="button" class="pill-btn" data-quick-map="fortress">Два Полушария</button>
         </div>
       </div>
 
@@ -1741,6 +1771,7 @@ kbd {
       <!-- Team HP / Training Panel & Top Buttons -->
       <div class="hud-right-col">
         <div class="hud-top-actions">
+          <button id="btn-drop-crate" type="button" class="btn btn-compact hud-glass btn-crate-drop" title="Сбросить капсулу на парашюте (K)">📦 Дроп</button>
           <button id="btn-center-cam" type="button" class="btn btn-compact hud-glass" title="Вернуть камеру к нейрону (C)">🎯</button>
           <button id="btn-hud-help" type="button" class="btn btn-compact hud-glass" title="Управление">?</button>
           <button id="btn-hud-settings" type="button" class="btn btn-compact hud-glass" title="Настройки">⚙</button>
@@ -1908,6 +1939,10 @@ kbd {
                 <option value="bridges">Мозолистое Тело (Мосты)</option>
                 <option value="cavern">Ствол Мозга (Пещера)</option>
                 <option value="islands">Синаптические Острова</option>
+                <option value="canyon">Синаптический Каньон</option>
+                <option value="hippocampus">Спираль Гиппокампа</option>
+                <option value="towers">Дендритные Башни</option>
+                <option value="fortress">Два Полушария</option>
                 <option value="random">Случайная карта</option>
               </select>
             </div>
@@ -2115,6 +2150,7 @@ kbd {
           <div class="key-row"><span>Арсенал / Таймер</span><kbd>Tab (B)</kbd> / <kbd>1–5</kbd></div>
           <div class="key-row"><span>Овердрайв (+35%)</span><kbd>F</kbd></div>
           <div class="key-row"><span>Вернуться к нейрону</span><kbd>C</kbd> или <kbd>🎯</kbd></div>
+          <div class="key-row"><span>Сбросить капсулу (парашют)</span><kbd>K</kbd> или <kbd>📦</kbd></div>
         </div>
         <div class="hint-banner">
           <strong>🌀 Совет про Порталы A⇄B:</strong> траектория прицела показывает выход снаряда из второго портала! Выстрел через портал даёт +20% к урону и пробивает врагов за любыми укрытиями.
@@ -2176,6 +2212,11 @@ kbd {
                   <option value="bridges">Мозолистое Тело</option>
                   <option value="cavern">Пещера Ствола</option>
                   <option value="islands">Острова</option>
+                  <option value="canyon">Каньон</option>
+                  <option value="hippocampus">Гиппокамп</option>
+                  <option value="towers">Башни</option>
+                  <option value="fortress">Два Полушария</option>
+                  <option value="random">Случайная карта</option>
                 </select>
               </div>
               <div class="field">
@@ -2911,7 +2952,11 @@ const MAP_PRESETS = [
   { id: 'bridges', name: 'Мозолистое Тело', desc: 'Многоярусные арки и мосты над ликвором' },
   { id: 'cavern', name: 'Ствол Мозга (Пещера)', desc: 'Закрытый свод сверху: тактика рикошетов и бура' },
   { id: 'islands', name: 'Синаптические Острова', desc: 'Архипелаг островов — рай для Верёвки и снайперов' },
-  { id: 'random', name: 'Случайная карта', desc: 'Каждый матч — новый тип коры' },
+  { id: 'canyon', name: 'Синаптический Каньон', desc: 'Крутые террасные утёсы, глубокая пропасть и узкие мосты' },
+  { id: 'hippocampus', name: 'Спираль Гиппокампа', desc: 'Закрученная раковина, навесы и укрытия для рикошетов' },
+  { id: 'towers', name: 'Дендритные Башни', desc: 'Высокие шпили с платформами над ликвором' },
+  { id: 'fortress', name: 'Два Полушария', desc: 'Две укреплённые цитадели с бойницами и центральным островом' },
+  { id: 'random', name: 'Случайная карта', desc: 'Каждый матч — новый из 8 типов коры' },
 ];
 
 const GRAPHICS_PRESETS = {
@@ -3489,7 +3534,7 @@ class SoundEngine {
 
 // ---- terrain.js ----
 // ============================================================================
-// NEUROMORPHIA: SYNAPSE WARS — Deterministic Destructible Cortical Terrain
+// NEUROMORPHIA: SYNAPSE WARS — 8 Cortical Maps, 3D Relief Textures & Helpers
 // ============================================================================
 
 class CorticalTerrain {
@@ -3533,7 +3578,7 @@ class CorticalTerrain {
   generate(mapType, theme, rngFn = null) {
     const r = typeof rngFn === 'function' ? rngFn : nextRand;
     if (mapType === 'random') {
-      const types = ['cortex', 'bridges', 'cavern', 'islands'];
+      const types = ['cortex', 'bridges', 'cavern', 'islands', 'canyon', 'hippocampus', 'towers', 'fortress'];
       mapType = types[Math.floor(r() * types.length)];
     }
     this.mapType = mapType;
@@ -3605,22 +3650,8 @@ class CorticalTerrain {
           }
         }
       }
-      const drawBridge = (x1, x2, yMid, sag, thickness) => {
-        for (let x = x1; x <= x2; x++) {
-          const t = (x - x1) / (x2 - x1);
-          const arch = Math.sin(t * Math.PI) * sag;
-          const wobble = (this._fbm1D(x * 0.008, 3) - 0.5) * 28;
-          const cy = yMid - arch + wobble;
-          const halfT = thickness * (0.72 + 0.35 * Math.abs(t - 0.5) * 2) * 0.5;
-          for (let y = Math.floor(cy - halfT); y <= Math.ceil(cy + halfT); y++) {
-            if (y > 125 && y < H - 50 && x > 40 && x < W - 40) {
-              this.mask[y * W + x] = 1;
-            }
-          }
-        }
-      };
-      drawBridge(240, 1760, 430, 110, 74);
-      drawBridge(280, 1720, 680, -42, 74);
+      this._drawBridgeMask(240, 1760, 430, 110, 74);
+      this._drawBridgeMask(280, 1720, 680, -42, 74);
       this._carveEllipseMask(W * 0.5, 290, 210, 52, 1);
     } else if (mapType === 'cavern') {
       for (let x = 55; x < W - 55; x++) {
@@ -3652,22 +3683,172 @@ class CorticalTerrain {
         { cx: 1005, cy: 335, rx: 145, ry: 48 },
       ];
       for (const isl of islands) {
-        for (let y = Math.floor(isl.cy - isl.ry - 35); y <= Math.ceil(isl.cy + isl.ry + 35); y++) {
-          if (y < 140 || y >= H - 40) continue;
-          for (let x = Math.floor(isl.cx - isl.rx - 35); x <= Math.ceil(isl.cx + isl.rx + 35); x++) {
-            if (x < 40 || x >= W - 40) continue;
-            const dx = (x - isl.cx) / isl.rx;
-            const dy = (y - isl.cy) / isl.ry;
-            const d = dx * dx + dy * dy;
-            const n = (this._fbm1D(x * 0.008 + y * 0.004, 3) - 0.5) * 0.34;
-            const topMod = dy < 0 ? dy * 0.25 : 0;
-            if (d + n + topMod < 1.0) this.mask[y * W + x] = 1;
+        this._fillOrganicEllipse(isl.cx, isl.cy, isl.rx, isl.ry);
+      }
+    } else if (mapType === 'canyon') {
+      // Steep terraced left & right cliffs flanking a deep central abyss
+      const leftEdge = 700 + Math.floor((r() - 0.5) * 40);
+      const rightEdge = 1300 + Math.floor((r() - 0.5) * 40);
+      for (let x = 70; x < W - 70; x++) {
+        let topY = -1;
+        if (x <= leftEdge) {
+          const t = (x - 70) / (leftEdge - 70);
+          // Stepped terraces descending toward the abyss
+          const step = t < 0.34 ? 0 : t < 0.66 ? 130 : 265;
+          const ramp = Math.pow(t, 4) * 140;
+          topY = 300 + step + ramp + (this._fbm1D(x * 0.009, 3) - 0.5) * 48;
+        } else if (x >= rightEdge) {
+          const t = (W - 70 - x) / (W - 70 - rightEdge);
+          const step = t < 0.34 ? 0 : t < 0.66 ? 130 : 265;
+          const ramp = Math.pow(t, 4) * 140;
+          topY = 300 + step + ramp + (this._fbm1D(x * 0.009 + 50, 3) - 0.5) * 48;
+        }
+        if (topY > 0) {
+          const botY = H - 38 + Math.sin(x * 0.015) * 10;
+          for (let y = clamp(Math.floor(topY), 190, H - 70); y < botY; y++) {
+            this.mask[y * W + x] = 1;
           }
         }
       }
+      // Narrow upper axon bridge + central floating synaptic islet
+      this._drawBridgeMask(leftEdge - 90, rightEdge + 90, 395 + (r() - 0.5) * 35, 36, 46);
+      this._fillOrganicEllipse(1000, 610 + (r() - 0.5) * 25, 145, 52);
+      // Small side alcoves for tactical cover
+      this._carveEllipseMask(310, 560, 72, 42, 0);
+      this._carveEllipseMask(1690, 560, 72, 42, 0);
+    } else if (mapType === 'hippocampus') {
+      // Sweeping spiral cortical shell wrapping around interior staggered ledges
+      const cx = W * 0.5;
+      const cy = 535;
+      for (let aDeg = -20; aDeg <= 212; aDeg += 0.45) {
+        const a = (aDeg * Math.PI) / 180;
+        const radX = 760 - (aDeg / 230) * 120;
+        const radY = 365 - (aDeg / 230) * 45;
+        const px = cx + Math.cos(a) * radX;
+        const py = cy + Math.sin(a) * radY * 0.92;
+        const thick = 48 + Math.sin(a * 4 + this.seed) * 10;
+        this._carveEllipseMask(px, py, thick, thick * 0.85, 1);
+      }
+      // Sweeping upper overhang arc on left side (leaves open sky corridor on right for Air Strikes!)
+      for (let aDeg = 185; aDeg <= 300; aDeg += 0.65) {
+        const a = (aDeg * Math.PI) / 180;
+        const px = cx - 40 + Math.cos(a) * 620;
+        const py = cy + Math.sin(a) * 320;
+        this._carveEllipseMask(px, py, 44, 34, 1);
+      }
+      // 3 staggered curved interior ledges
+      this._fillOrganicEllipse(560, 560 + (r() - 0.5) * 30, 165, 42);
+      this._fillOrganicEllipse(1020, 445 + (r() - 0.5) * 30, 185, 44);
+      this._fillOrganicEllipse(1430, 595 + (r() - 0.5) * 30, 175, 44);
+      // Solid lower spiral floor anchor on right side
+      this._fillOrganicEllipse(1000, 775, 290, 95);
+    } else if (mapType === 'towers') {
+      // 6 tall branching neural columns topped with wide cortical platforms
+      const count = 5 + Math.floor(r() * 2);
+      const spacing = (W - 380) / (count - 1);
+      const cols = [];
+      for (let i = 0; i < count; i++) {
+        const tx = Math.round(190 + i * spacing + (r() - 0.5) * 55);
+        const topY = Math.round(285 + (i % 2 === 0 ? 115 : 0) + r() * 85);
+        cols.push({ x: tx, topY });
+        const baseW = 46 + r() * 14;
+        for (let y = topY + 22; y < H - 35; y++) {
+          const t = (y - topY) / (H - topY);
+          const halfW = baseW * (0.72 + t * 0.55) + Math.sin(y * 0.032 + tx) * 11;
+          for (let x = Math.floor(tx - halfW); x <= Math.ceil(tx + halfW); x++) {
+            if (x > 35 && x < W - 35) this.mask[y * W + x] = 1;
+          }
+        }
+        // Wide mushroom-like cortical cap platform on each spire
+        this._fillOrganicEllipse(tx, topY + 22, 102 + r() * 24, 34);
+      }
+      // Slender bridges linking outer tower pairs
+      if (cols.length >= 2) {
+        this._drawBridgeMask(cols[0].x, cols[1].x, Math.max(cols[0].topY, cols[1].topY) + 95, 24, 36);
+        this._drawBridgeMask(
+          cols[cols.length - 2].x,
+          cols[cols.length - 1].x,
+          Math.max(cols[cols.length - 2].topY, cols[cols.length - 1].topY) + 95,
+          24,
+          36
+        );
+      }
+    } else if (mapType === 'fortress') {
+      // Twin multi-story cortical citadels with embrasures and a central island
+      const buildCitadel = (cx, facingRight) => {
+        // Foundation mass
+        for (let y = 300; y < H - 35; y++) {
+          const taper = (y - 300) / (H - 300);
+          const hw = 245 + taper * 45 + Math.sin(y * 0.04) * 8;
+          for (let x = Math.floor(cx - hw); x <= Math.ceil(cx + hw); x++) {
+            if (x > 35 && x < W - 35) this.mask[y * W + x] = 1;
+          }
+        }
+        // Crenellated upper battlements
+        for (let b = -2; b <= 2; b++) {
+          const bx = cx + b * 86;
+          this._fillOrganicEllipse(bx, 286, 26, 28);
+        }
+        // Arched upper courtyard dip
+        this._carveEllipseMask(cx, 300, 120, 32, 0);
+        // Hollowed interior upper & lower chambers
+        this._carveEllipseMask(cx, 465, 165, 68, 0);
+        this._carveEllipseMask(cx, 665, 155, 64, 0);
+        // Floor slab notch between stories
+        const dir = facingRight ? 1 : -1;
+        this._carveEllipseMask(cx + dir * 210, 468, 88, 38, 0); // upper embrasure
+        this._carveEllipseMask(cx + dir * 215, 668, 92, 40, 0); // lower embrasure
+        // Rear escape hatch
+        this._carveEllipseMask(cx - dir * 210, 470, 56, 30, 0);
+        // Interior drop shaft connecting roof to upper chamber
+        this._carveEllipseMask(cx - dir * 45, 365, 42, 46, 0);
+      };
+      buildCitadel(385, true);
+      buildCitadel(1615, false);
+
+      // Central neutral cortical island/spire + flanking axon walkways
+      this._fillOrganicEllipse(1000, 560, 165, 95);
+      this._fillOrganicEllipse(1000, 745, 195, 115);
+      this._drawBridgeMask(610, 860, 610, 18, 36);
+      this._drawBridgeMask(1140, 1390, 610, 18, 36);
     }
 
     this.renderVisual(theme, r);
+  }
+
+  _drawBridgeMask(x1, x2, yMid, sag, thickness) {
+    const W = this.width;
+    const H = this.height;
+    const span = Math.max(1, x2 - x1);
+    for (let x = Math.floor(x1); x <= Math.ceil(x2); x++) {
+      const t = (x - x1) / span;
+      const arch = Math.sin(t * Math.PI) * sag;
+      const wobble = (this._fbm1D(x * 0.008, 3) - 0.5) * 24;
+      const cy = yMid - arch + wobble;
+      const halfT = thickness * (0.72 + 0.35 * Math.abs(t - 0.5) * 2) * 0.5;
+      for (let y = Math.floor(cy - halfT); y <= Math.ceil(cy + halfT); y++) {
+        if (y > 90 && y < H - 45 && x > 32 && x < W - 32) {
+          this.mask[y * W + x] = 1;
+        }
+      }
+    }
+  }
+
+  _fillOrganicEllipse(cx, cy, rx, ry) {
+    const W = this.width;
+    const H = this.height;
+    for (let y = Math.floor(cy - ry - 32); y <= Math.ceil(cy + ry + 32); y++) {
+      if (y < 60 || y >= H - 35) continue;
+      for (let x = Math.floor(cx - rx - 32); x <= Math.ceil(cx + rx + 32); x++) {
+        if (x < 32 || x >= W - 32) continue;
+        const dx = (x - cx) / rx;
+        const dy = (y - cy) / ry;
+        const d = dx * dx + dy * dy;
+        const n = (this._fbm1D(x * 0.008 + y * 0.004, 3) - 0.5) * 0.32;
+        const topMod = dy < 0 ? dy * 0.24 : 0;
+        if (d + n + topMod < 1.0) this.mask[y * W + x] = 1;
+      }
+    }
   }
 
   _carveEllipseMask(cx, cy, rx, ry, fillVal) {
@@ -3693,24 +3874,29 @@ class CorticalTerrain {
   buildGirder(cx, cy, angle, length = 148, thickness = 18, theme = VISUAL_THEMES.biolum) {
     const W = this.width;
     const H = this.height;
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
     const halfL = length * 0.5;
     const halfT = thickness * 0.5;
-    const bound = Math.ceil(halfL + halfT + 4);
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const bound = Math.ceil(Math.hypot(halfL, halfT) + 4);
     const x0 = clamp(Math.floor(cx - bound), 1, W - 2);
     const x1 = clamp(Math.ceil(cx + bound), 1, W - 2);
     const y0 = clamp(Math.floor(cy - bound), 1, H - 2);
     const y1 = clamp(Math.ceil(cy + bound), 1, H - 2);
 
+    let added = 0;
     for (let y = y0; y <= y1; y++) {
+      const dy = y - cy;
+      const row = y * W;
       for (let x = x0; x <= x1; x++) {
         const dx = x - cx;
-        const dy = y - cy;
         const lx = dx * cos + dy * sin;
         const ly = -dx * sin + dy * cos;
         if (Math.abs(lx) <= halfL && Math.abs(ly) <= halfT) {
-          this.mask[y * W + x] = 1;
+          if (this.mask[row + x] === 0) {
+            this.mask[row + x] = 1;
+            added++;
+          }
         }
       }
     }
@@ -3720,28 +3906,37 @@ class CorticalTerrain {
     ctx.translate(cx, cy);
     ctx.rotate(angle);
     const grad = ctx.createLinearGradient(0, -halfT, 0, halfT);
-    grad.addColorStop(0, '#99f6e4');
-    grad.addColorStop(0.28, '#2dd4bf');
-    grad.addColorStop(0.75, '#0f5c57');
-    grad.addColorStop(1, theme.tissueCore);
+    grad.addColorStop(0, '#ccf7f1');
+    grad.addColorStop(0.22, '#2dd4bf');
+    grad.addColorStop(0.68, '#0f766e');
+    grad.addColorStop(1, '#0b3c3c');
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.roundRect(-halfL, -halfT, length, thickness, 6);
     ctx.fill();
-    ctx.strokeStyle = '#ecfeff';
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = theme?.membraneEdge || '#ecfeff';
+    ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Ribbed myelin segments
-    ctx.strokeStyle = 'rgba(236, 254, 255, 0.45)';
+    // Glossy upper rim highlight
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
     ctx.lineWidth = 1.4;
-    for (let sx = -halfL + 16; sx < halfL - 10; sx += 18) {
+    ctx.beginPath();
+    ctx.moveTo(-halfL + 8, -halfT + 2.5);
+    ctx.lineTo(halfL - 8, -halfT + 2.5);
+    ctx.stroke();
+
+    // Ribbed myelin sheath rings along the bridge
+    ctx.strokeStyle = 'rgba(236, 254, 255, 0.42)';
+    ctx.lineWidth = 1.5;
+    for (let rx = -halfL + 20; rx < halfL - 12; rx += 22) {
       ctx.beginPath();
-      ctx.moveTo(sx, -halfT + 2);
-      ctx.lineTo(sx, halfT - 2);
+      ctx.moveTo(rx, -halfT + 2);
+      ctx.lineTo(rx, halfT - 2);
       ctx.stroke();
     }
     ctx.restore();
+    return added;
   }
 
   renderVisual(theme, rngFn = null) {
@@ -3770,6 +3965,7 @@ class CorticalTerrain {
     const cEdge = hexToRgb(theme.membraneEdge);
     const cGlow = hexToRgb(theme.membraneGlow);
 
+    // 2-pass Chamfer distance transform for organic depth & 3D directional lighting
     const distMap = new Uint16Array(W * H);
     const INF = 2500;
     for (let i = 0; i < W * H; i++) distMap[i] = this.mask[i] ? INF : 0;
@@ -3821,14 +4017,17 @@ class CorticalTerrain {
 
         const isTop1 = y > 0 && this.mask[idx - W] === 0;
         const isTop2 = y > 1 && this.mask[idx - W * 2] === 0;
+        const isBot1 = y < H - 1 && this.mask[idx + W] === 0;
+        const isBot2 = y < H - 2 && this.mask[idx + W * 2] === 0;
         const depth = distMap[idx] / 3;
         const p = idx * 4;
 
+        // Crisp glossy walkable pia membrane
         if (isTop1) {
           if (x % 14 === 0) topEdgePoints.push({ x, y });
-          data[p] = cEdge[0];
-          data[p + 1] = cEdge[1];
-          data[p + 2] = cEdge[2];
+          data[p] = clamp(cEdge[0] + 14, 0, 255);
+          data[p + 1] = clamp(cEdge[1] + 12, 0, 255);
+          data[p + 2] = clamp(cEdge[2] + 10, 0, 255);
           data[p + 3] = 255;
           continue;
         }
@@ -3839,41 +4038,65 @@ class CorticalTerrain {
           data[p + 3] = 255;
           continue;
         }
+        // Shadowed overhang / ceiling underside rim for crisp figure-ground contrast
+        if (isBot1) {
+          data[p] = clamp(cCore[0] * 0.72 + 8, 0, 255);
+          data[p + 1] = clamp(cCore[1] * 0.85 + 22, 0, 255);
+          data[p + 2] = clamp(cCore[2] * 0.92 + 28, 0, 255);
+          data[p + 3] = 255;
+          continue;
+        }
 
+        // Compute 3D directional lighting normal from distMap gradient (sun from top-left)
+        let shade = 0;
+        if (x > 1 && x < W - 2 && y > 1 && y < H - 2 && depth < 32) {
+          const gx = distMap[idx + 1] - distMap[idx - 1];
+          const gy = distMap[idx + W] - distMap[idx - W];
+          const gLen = Math.hypot(gx, gy) || 1;
+          // Outward air normal is -(gx, gy)/gLen; dot with light dir (-0.42, -0.9)
+          const nl = clamp((-gx * -0.42 - gy * -0.9) / gLen, -1, 1);
+          const rimFade = 1 - depth / 32;
+          shade = nl * 28 * rimFade;
+        }
+
+        // Layered organic strata: gray-matter cells -> myelin band -> white-matter tracts -> deep core
         const tractWave =
-          Math.sin((x * 0.022 + Math.sin(y * 0.018) * 3.1) * 1.5) * 0.55 +
-          Math.cos(y * 0.045 - Math.sin(x * 0.014) * 2.2) * 0.45;
-        const fineCell = Math.sin(x * 0.14 + y * 0.09) * Math.cos(y * 0.13 - x * 0.07);
+          Math.sin((x * 0.02 + Math.sin(y * 0.017) * 3.4) * 1.6) * 0.55 +
+          Math.cos(y * 0.042 - Math.sin(x * 0.013) * 2.4) * 0.45;
+        const fineCell = Math.sin(x * 0.145 + y * 0.095) * Math.cos(y * 0.135 - x * 0.075);
+        const microBump = Math.sin(x * 0.055 - y * 0.032) * 0.5 + Math.cos(x * 0.028 + y * 0.064) * 0.5;
         const grain = (((x * 374761 + y * 668265) ^ (x * y)) & 255) / 255 - 0.5;
 
         let cr, cg, cb;
-        if (depth <= 19) {
-          const t = depth / 19;
+        if (depth <= 16) {
+          const t = depth / 16;
           cr = lerp(cOuter[0], cMid[0], t);
           cg = lerp(cOuter[1], cMid[1], t);
           cb = lerp(cOuter[2], cMid[2], t);
-        } else if (depth <= 25) {
-          const t = Math.sin(((depth - 19) / 6) * Math.PI);
-          cr = lerp(cMid[0], cOuter[0], t * 0.25);
-          cg = lerp(cMid[1], cOuter[1], t * 0.25);
-          cb = lerp(cMid[2], cOuter[2], t * 0.25);
-        } else if (depth <= 82) {
-          const t = (depth - 25) / 57;
+        } else if (depth <= 24) {
+          // Subtle pale myelinated boundary halo
+          const t = Math.sin(((depth - 16) / 8) * Math.PI);
+          cr = lerp(cMid[0], cGlow[0], t * 0.24);
+          cg = lerp(cMid[1], cGlow[1], t * 0.22);
+          cb = lerp(cMid[2], cGlow[2], t * 0.22);
+        } else if (depth <= 85) {
+          const t = (depth - 24) / 61;
           cr = lerp(cMid[0], cDeep[0], t);
           cg = lerp(cMid[1], cDeep[1], t);
           cb = lerp(cMid[2], cDeep[2], t);
         } else {
-          const t = clamp((depth - 82) / 130, 0, 1);
+          const t = clamp((depth - 85) / 125, 0, 1);
           cr = lerp(cDeep[0], cCore[0], t);
           cg = lerp(cDeep[1], cCore[1], t);
           cb = lerp(cDeep[2], cCore[2], t);
         }
 
-        const lightBias = y > 8 && this.mask[(y - 8) * W + x] === 0 ? 15 : 0;
-        const mod = tractWave * 13 + fineCell * 5 + grain * 8 + lightBias;
+        // Underside ambient occlusion near ceilings/overhangs
+        const underAO = isBot2 ? -18 : y < H - 10 && this.mask[(y + 10) * W + x] === 0 ? -10 : 0;
+        const mod = shade + tractWave * 14 + microBump * 7 + fineCell * 5.5 + grain * 7 + underAO;
         data[p] = clamp(cr + mod, 0, 255);
-        data[p + 1] = clamp(cg + mod * 0.82, 0, 255);
-        data[p + 2] = clamp(cb + mod * 0.78, 0, 255);
+        data[p + 1] = clamp(cg + mod * 0.86, 0, 255);
+        data[p + 2] = clamp(cb + mod * 0.82, 0, 255);
         data[p + 3] = 255;
       }
     }
@@ -3882,29 +4105,39 @@ class CorticalTerrain {
     ctx.save();
     ctx.globalCompositeOperation = 'source-atop';
 
+    // 1. Folded Cortical Sulci Grooves (paired shadow + specular highlight curves)
     ctx.lineCap = 'round';
-    for (let i = 0; i < 36; i++) {
+    ctx.lineJoin = 'round';
+    for (let i = 0; i < 42; i++) {
       let tx = 40 + r() * (W - 80);
-      let ty = 220 + r() * (H - 260);
+      let ty = 170 + r() * (H - 220);
       let ang = r() - 0.5;
-      ctx.strokeStyle = i % 2 === 0 ? 'rgba(255, 225, 205, 0.07)' : 'rgba(10, 4, 10, 0.12)';
-      ctx.lineWidth = 5 + r() * 9;
-      ctx.beginPath();
-      ctx.moveTo(tx, ty);
+      const pts = [{ x: tx, y: ty }];
       for (let s = 0; s < 12; s++) {
-        ang += (r() - 0.5) * 0.56;
-        tx += Math.cos(ang) * 28;
-        ty += Math.sin(ang) * 22;
-        ctx.lineTo(tx, ty);
+        ang += (r() - 0.5) * 0.58;
+        tx += Math.cos(ang) * 26;
+        ty += Math.sin(ang) * 21;
+        pts.push({ x: tx, y: ty });
       }
+      ctx.strokeStyle = 'rgba(8, 3, 10, 0.16)';
+      ctx.lineWidth = 6 + r() * 8;
+      ctx.beginPath();
+      pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255, 228, 212, 0.08)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x - 2, pt.y - 2.5) : ctx.lineTo(pt.x - 2, pt.y - 2.5)));
       ctx.stroke();
     }
 
-    for (let i = 0; i < 54; i++) {
-      let vx = 60 + r() * (W - 120);
-      let vy = 150 + r() * (H - 205);
+    // 2. Branching Luminous Capillaries + Tiny Synaptic Pearl Nodes
+    for (let i = 0; i < 58; i++) {
+      let vx = 55 + r() * (W - 110);
+      let vy = 120 + r() * (H - 175);
       let ang = (r() - 0.5) * Math.PI * 2;
-      const baseW = 1.6 + r() * 1.4;
+      const baseW = 1.4 + r() * 1.5;
       ctx.strokeStyle = theme.veinColor;
       ctx.lineWidth = baseW;
       ctx.beginPath();
@@ -3920,10 +4153,21 @@ class CorticalTerrain {
           ctx.beginPath();
           ctx.lineWidth = baseW * 0.52;
           const bAng = ang + (r() < 0.5 ? 0.65 : -0.65);
+          const bx = nx + Math.cos(bAng) * 16;
+          const by = ny + Math.sin(bAng) * 16;
+          const ex = bx + Math.cos(bAng + 0.3) * 14;
+          const ey = by + Math.sin(bAng + 0.3) * 14;
           ctx.moveTo(nx, ny);
-          ctx.lineTo(nx + Math.cos(bAng) * 16, ny + Math.sin(bAng) * 16);
-          ctx.lineTo(nx + Math.cos(bAng + 0.3) * 28, ny + Math.sin(bAng + 0.3) * 28);
+          ctx.lineTo(bx, by);
+          ctx.lineTo(ex, ey);
           ctx.stroke();
+          // Delicate synaptic pearl node at branch tip
+          ctx.fillStyle = theme.membraneEdge;
+          ctx.globalAlpha = 0.28;
+          ctx.beginPath();
+          ctx.arc(ex, ey, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
           ctx.lineWidth = baseW;
           ctx.beginPath();
           ctx.moveTo(nx, ny);
@@ -3934,27 +4178,47 @@ class CorticalTerrain {
       ctx.stroke();
     }
 
-    for (let i = 0; i < 190; i++) {
-      const cx = 60 + r() * (W - 120);
-      const cy = 130 + r() * (H - 180);
-      const rad = 2.2 + r() * 6.3;
-      ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 228, 210, 0.11)' : 'rgba(12, 4, 8, 0.18)';
+    // 3. Glial Micro-Vacuoles & Depth Pores
+    for (let i = 0; i < 210; i++) {
+      const cx = 55 + r() * (W - 110);
+      const cy = 110 + r() * (H - 160);
+      const rad = 2.0 + r() * 6.5;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 228, 210, 0.12)' : 'rgba(10, 3, 8, 0.20)';
       ctx.beginPath();
       ctx.arc(cx, cy, rad, 0, Math.PI * 2);
       ctx.fill();
-      if (i % 5 === 0 && rad > 4.5) {
-        ctx.strokeStyle = 'rgba(255, 218, 195, 0.14)';
+      if (i % 4 === 0 && rad > 4.2) {
+        ctx.strokeStyle = 'rgba(255, 224, 205, 0.18)';
         ctx.lineWidth = 0.9;
         ctx.stroke();
       }
     }
 
+    // 4. Glossy Membrane Beads along walkable top edges
     ctx.strokeStyle = theme.membraneEdge;
-    ctx.globalAlpha = 0.35;
+    ctx.globalAlpha = 0.42;
     ctx.lineWidth = 2.2;
     for (const pt of topEdgePoints) {
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y + 1, 3.5, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.arc(pt.x, pt.y + 1, 3.6, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 5. Delicate Surface Receptor Micro-Tufts above walkable edges (outside source-atop!)
+    ctx.save();
+    ctx.strokeStyle = theme.membraneGlow;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 1.2;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < topEdgePoints.length; i += 2) {
+      const pt = topEdgePoints[i];
+      if (pt.y < 140 || pt.y > H - 90) continue;
+      const h = 3.5 + (i % 3) * 1.8;
+      const sway = Math.sin(pt.x * 0.05) * 2.2;
+      ctx.beginPath();
+      ctx.moveTo(pt.x, pt.y);
+      ctx.quadraticCurveTo(pt.x + sway * 0.5, pt.y - h * 0.6, pt.x + sway, pt.y - h);
       ctx.stroke();
     }
     ctx.restore();
@@ -3996,14 +4260,39 @@ class CorticalTerrain {
     const ctx = this.ctx;
     ctx.save();
     ctx.globalCompositeOperation = 'source-atop';
-    const scorchGrad = ctx.createRadialGradient(cx, cy, radius * 0.74, cx, cy, radius + 13);
+
+    // Scorched gradient rim
+    const scorchGrad = ctx.createRadialGradient(cx, cy, radius * 0.72, cx, cy, radius + 15);
     scorchGrad.addColorStop(0, theme.scorchInner);
-    scorchGrad.addColorStop(0.35, theme.scorchOuter);
+    scorchGrad.addColorStop(0.32, theme.scorchOuter);
+    scorchGrad.addColorStop(0.75, 'rgba(18, 6, 10, 0.55)');
     scorchGrad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = scorchGrad;
     ctx.beginPath();
-    ctx.arc(cx, cy, radius + 13, 0, Math.PI * 2);
+    ctx.arc(cx, cy, radius + 15, 0, Math.PI * 2);
     ctx.fill();
+
+    // Subtle radiating micro-fracture cracks around impact
+    if (radius >= 24) {
+      ctx.strokeStyle = theme.scorchOuter;
+      ctx.globalAlpha = 0.65;
+      ctx.lineWidth = 1.4;
+      const cracks = Math.min(8, Math.floor(radius / 9));
+      for (let i = 0; i < cracks; i++) {
+        const a = (i / cracks) * Math.PI * 2 + Math.sin(cx + i * 2.1) * 0.4;
+        const r1 = radius - 1;
+        const r2 = radius + 8 + ((i * 7) % 10);
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+        ctx.lineTo(
+          cx + Math.cos(a + 0.1) * ((r1 + r2) * 0.5),
+          cy + Math.sin(a + 0.1) * ((r1 + r2) * 0.5)
+        );
+        ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
 
     ctx.globalCompositeOperation = 'destination-out';
     ctx.fillStyle = '#000';
@@ -4015,82 +4304,23 @@ class CorticalTerrain {
     return pixelsRemoved;
   }
 
-  buildGirder(cx, cy, angle, length, thickness, theme) {
-    const W = this.width;
-    const H = this.height;
-    const halfL = length * 0.5;
-    const halfT = thickness * 0.5;
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    const bound = Math.ceil(Math.hypot(halfL, halfT) + 4);
-    const x0 = clamp(Math.floor(cx - bound), 0, W - 1);
-    const x1 = clamp(Math.ceil(cx + bound), 0, W - 1);
-    const y0 = clamp(Math.floor(cy - bound), 0, H - 1);
-    const y1 = clamp(Math.ceil(cy + bound), 0, H - 1);
-
-    let added = 0;
-    for (let y = y0; y <= y1; y++) {
-      const dy = y - cy;
-      const row = y * W;
-      for (let x = x0; x <= x1; x++) {
-        const dx = x - cx;
-        const lx = dx * cos + dy * sin;
-        const ly = -dx * sin + dy * cos;
-        if (Math.abs(lx) <= halfL && Math.abs(ly) <= halfT) {
-          if (this.mask[row + x] === 0) {
-            this.mask[row + x] = 1;
-            added++;
+  getSurfaceNormal(x, y) {
+    for (const rad of [5, 11]) {
+      let nx = 0;
+      let ny = 0;
+      for (let dy = -rad; dy <= rad; dy++) {
+        for (let dx = -rad; dx <= rad; dx++) {
+          if (dx === 0 && dy === 0) continue;
+          if (this.isSolid(x + dx, y + dy)) {
+            nx -= dx;
+            ny -= dy;
           }
         }
       }
+      const len = Math.hypot(nx, ny);
+      if (len >= 0.001) return { x: nx / len, y: ny / len };
     }
-
-    const ctx = this.ctx;
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(angle);
-    const grad = ctx.createLinearGradient(0, -halfT, 0, halfT);
-    grad.addColorStop(0, '#99f6e4');
-    grad.addColorStop(0.25, '#2dd4bf');
-    grad.addColorStop(0.65, '#0f766e');
-    grad.addColorStop(1, '#115e59');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.roundRect(-halfL, -halfT, length, thickness, 6);
-    ctx.fill();
-    ctx.strokeStyle = theme?.membraneEdge || '#ecfeff';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Organic myelin sheath rings along the bridge
-    ctx.strokeStyle = 'rgba(236, 254, 255, 0.42)';
-    ctx.lineWidth = 1.6;
-    for (let rx = -halfL + 22; rx < halfL - 12; rx += 26) {
-      ctx.beginPath();
-      ctx.moveTo(rx, -halfT + 2);
-      ctx.lineTo(rx, halfT - 2);
-      ctx.stroke();
-    }
-    ctx.restore();
-    return added;
-  }
-
-  getSurfaceNormal(x, y) {
-    let nx = 0;
-    let ny = 0;
-    const rad = 5;
-    for (let dy = -rad; dy <= rad; dy++) {
-      for (let dx = -rad; dx <= rad; dx++) {
-        if (dx === 0 && dy === 0) continue;
-        if (this.isSolid(x + dx, y + dy)) {
-          nx -= dx;
-          ny -= dy;
-        }
-      }
-    }
-    const len = Math.hypot(nx, ny);
-    if (len < 0.001) return { x: 0, y: -1 };
-    return { x: nx / len, y: ny / len };
+    return { x: 0, y: -1 };
   }
 
   raycast(x1, y1, x2, y2, step = 2) {
@@ -4114,6 +4344,90 @@ class CorticalTerrain {
       }
     }
     return { hit: false, x: x2, y: y2, dist: d };
+  }
+
+  isAreaClear(cx, cy, radius) {
+    if (this.isSolid(cx, cy)) return false;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      if (this.isSolid(cx + Math.cos(a) * radius, cy + Math.sin(a) * radius)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  findOpenAirPoint(minX, maxX, waterLevel, clearRadius = 28, rngFn = null) {
+    const r = typeof rngFn === 'function' ? rngFn : nextRand;
+    const minY = this.isCavern ? 210 : 120;
+    const maxY = Math.max(minY + 40, waterLevel - 95);
+    let fallback = null;
+    for (let i = 0; i < 120; i++) {
+      const x = Math.round(minX + r() * (maxX - minX));
+      const y = Math.round(minY + r() * (maxY - minY));
+      if (!this.isAreaClear(x, y, clearRadius)) continue;
+      // Prefer open air with solid ground somewhere below (so portals stay near action!)
+      let hasGroundBelow = false;
+      for (let py = y + clearRadius; py < waterLevel - 20; py += 12) {
+        if (this.isSolid(x, py)) {
+          hasGroundBelow = true;
+          break;
+        }
+      }
+      if (hasGroundBelow) return { x, y };
+      if (!fallback) fallback = { x, y };
+    }
+    return fallback || { x: Math.round((minX + maxX) * 0.5), y: Math.round((minY + maxY) * 0.5) };
+  }
+
+  findCrateDropSpot(waterLevel, preferredMinX = 180, preferredMaxX = WORLD_WIDTH - 180, rngFn = null) {
+    const r = typeof rngFn === 'function' ? rngFn : nextRand;
+    const search = (loX, hiX, tries) => {
+      const cLo = clamp(Math.floor(loX), 140, this.width - 140);
+      const cHi = clamp(Math.floor(hiX), cLo + 20, this.width - 140);
+      for (let i = 0; i < tries; i++) {
+        const x = Math.round(cLo + r() * (cHi - cLo));
+        // Scan upward from just above water to locate a solid surface with >= 65px air shaft above it
+        let airAbove = 0;
+        let lastSolidY = -1;
+        for (let y = 36; y < waterLevel - 35; y++) {
+          if (!this.isSolid(x, y)) {
+            airAbove++;
+          } else {
+            if (airAbove >= 68 && !this.isSolid(x - 10, y - 16) && !this.isSolid(x + 10, y - 16)) {
+              const shaftTop = y - airAbove;
+              const underRoof = shaftTop > 38;
+              const minSafeY = underRoof ? shaftTop + 22 : 48;
+              const maxSafeY = y - 36;
+              if (maxSafeY < minSafeY) {
+                airAbove = 0;
+                lastSolidY = y;
+                continue;
+              }
+              const spawnY = underRoof
+                ? clamp(shaftTop + 24, minSafeY, maxSafeY)
+                : clamp(Math.min(y - 140, 92), minSafeY, maxSafeY);
+              if (!this.isAreaClear(x, spawnY, 14)) {
+                airAbove = 0;
+                lastSolidY = y;
+                continue;
+              }
+              return { x, y: spawnY, groundY: y };
+            }
+            airAbove = 0;
+            lastSolidY = y;
+          }
+        }
+      }
+      return null;
+    };
+
+    const preferred = search(preferredMinX, preferredMaxX, 45);
+    if (preferred) return preferred;
+    const full = search(150, this.width - 150, 90);
+    if (full) return full;
+    const airPt = this.findOpenAirPoint(180, this.width - 180, waterLevel, 16, r);
+    return { x: airPt.x, y: airPt.y, groundY: waterLevel - 60 };
   }
 
   findSurfaceY(x, startY = 40, maxY = WORLD_HEIGHT - 60) {
@@ -4511,67 +4825,128 @@ class Neuron {
       }
     }
 
-    // --- AXON GRAPPLE ROPE ---
+    // --- AXON GRAPPLE ROPE (Sub-stepped pendulum + zero ceiling sticking!) ---
     if (this.rope.active) {
       this.grounded = false;
       this.tumbling = false;
       this.isWalking = false;
-      if (input) {
-        if (input.left) this.vx -= 440 * dt;
-        if (input.right) this.vx += 440 * dt;
-        if (input.up) this.rope.length = Math.max(36, this.rope.length - 200 * dt);
-        if (input.down) this.rope.length = Math.min(this.rope.maxLength, this.rope.length + 200 * dt);
-      }
-      this.vy += gravity * dt;
-      this.vx *= 0.995;
-      this.vy *= 0.995;
 
-      let nx = this.x + this.vx * dt;
-      let ny = this.y + this.vy * dt;
+      if (!terrain.isSolid(this.rope.ax, this.rope.ay)) {
+        this.rope.active = false;
+      } else {
+        const dx0 = this.x - this.rope.ax;
+        const dy0 = this.y - this.rope.ay;
+        const d0 = Math.hypot(dx0, dy0) || 1;
+        const ux0 = dx0 / d0;
+        const uy0 = dy0 / d0;
+        // Tangent vector perpendicular to the rope for responsive Worms swinging
+        const tx0 = -uy0;
+        const ty0 = ux0;
 
-      const dx = nx - this.rope.ax;
-      const dy = ny - this.rope.ay;
-      const d = Math.hypot(dx, dy);
-      if (d > this.rope.length && d > 0.001) {
-        const ux = dx / d;
-        const uy = dy / d;
-        nx = this.rope.ax + ux * this.rope.length;
-        ny = this.rope.ay + uy * this.rope.length;
-        const radial = this.vx * ux + this.vy * uy;
-        if (radial > 0) {
-          this.vx -= radial * ux;
-          this.vy -= radial * uy;
+        if (input) {
+          if (input.left) {
+            // Apply both horizontal and tangential swing force (whichever swings smoother)
+            this.vx -= 280 * dt;
+            const sign = tx0 < 0 ? 1 : -1;
+            this.vx += tx0 * sign * 240 * dt;
+            this.vy += ty0 * sign * 180 * dt;
+            this.facing = -1;
+          }
+          if (input.right) {
+            this.vx += 280 * dt;
+            const sign = tx0 > 0 ? 1 : -1;
+            this.vx += tx0 * sign * 240 * dt;
+            this.vy += ty0 * sign * 180 * dt;
+            this.facing = 1;
+          }
+          if (input.up) {
+            // Only reel shorter if moving slightly toward the anchor won't jam into ceiling/wall
+            const probeX = this.x - ux0 * 4;
+            const probeY = this.y - uy0 * 4;
+            if (!this._collidesTerrain(terrain, probeX, probeY)) {
+              this.rope.length = Math.max(30, this.rope.length - 205 * dt);
+            }
+          }
+          if (input.down) {
+            this.rope.length = Math.min(this.rope.maxLength, this.rope.length + 205 * dt);
+          }
         }
-      }
 
-      if (this._collidesTerrain(terrain, nx, ny)) {
-        const n = terrain.getSurfaceNormal(nx, ny);
-        const dot = this.vx * n.x + this.vy * n.y;
-        if (dot < 0) {
-          this.vx -= 1.4 * dot * n.x;
-          this.vy -= 1.4 * dot * n.y;
-          this.vx *= 0.65;
-          this.vy *= 0.65;
+        this.vy += gravity * dt;
+        const drag = Math.pow(0.86, dt);
+        this.vx *= drag;
+        this.vy *= drag;
+        const spdCap = 520;
+        const curSpd = Math.hypot(this.vx, this.vy);
+        if (curSpd > spdCap) {
+          this.vx = (this.vx / curSpd) * spdCap;
+          this.vy = (this.vy / curSpd) * spdCap;
         }
-        nx = this.x + n.x * 2;
-        ny = this.y + n.y * 2;
-      }
 
-      this.x = clamp(nx, 22, WORLD_WIDTH - 22);
-      this.y = clamp(ny, 20, WORLD_HEIGHT + 60);
-      if (!terrain.isSolid(this.rope.ax, this.rope.ay)) this.rope.active = false;
-      this._checkPortals(game);
-      this._checkWater(game);
-      return;
+        const substeps = Math.max(1, Math.ceil((Math.hypot(this.vx, this.vy) * dt) / 3));
+        const sdt = dt / substeps;
+
+        for (let s = 0; s < substeps; s++) {
+          let nx = this.x + this.vx * sdt;
+          let ny = this.y + this.vy * sdt;
+
+          // Taut rope constraint
+          const dx = nx - this.rope.ax;
+          const dy = ny - this.rope.ay;
+          const d = Math.hypot(dx, dy);
+          if (d > this.rope.length && d > 0.001) {
+            const ux = dx / d;
+            const uy = dy / d;
+            nx = this.rope.ax + ux * this.rope.length;
+            ny = this.rope.ay + uy * this.rope.length;
+            const radial = this.vx * ux + this.vy * uy;
+            if (radial > 0) {
+              this.vx -= radial * ux;
+              this.vy -= radial * uy;
+            }
+          }
+
+          if (this._collidesTerrain(terrain, nx, ny)) {
+            const n = this._getCollisionNormal(terrain, nx, ny, this.vx, this.vy);
+            const dot = this.vx * n.x + this.vy * n.y;
+            if (dot < 0) {
+              // Slide cleanly along ceiling/wall tangent instead of sticking!
+              this.vx -= 1.2 * dot * n.x;
+              this.vy -= 1.2 * dot * n.y;
+              this.vx *= 0.88;
+              this.vy *= 0.88;
+            }
+            // Gently step out along outward empty-air normal
+            const pushX = this.x + n.x * 1.5;
+            const pushY = this.y + n.y * 1.5;
+            if (!this._collidesTerrain(terrain, pushX, pushY)) {
+              this.x = clamp(pushX, 22, WORLD_WIDTH - 22);
+              this.y = clamp(pushY, 20, WORLD_HEIGHT + 60);
+            } else {
+              this._resolveOverlap(terrain);
+            }
+            // Ensure rope length doesn't force the neuron back inside the ceiling
+            const postD = Math.hypot(this.x - this.rope.ax, this.y - this.rope.ay);
+            if (postD > this.rope.length) {
+              this.rope.length = Math.min(this.rope.maxLength, postD + 1);
+            }
+          } else {
+            this.x = clamp(nx, 22, WORLD_WIDTH - 22);
+            this.y = clamp(ny, 20, WORLD_HEIGHT + 60);
+          }
+        }
+
+        if (this._collidesTerrain(terrain, this.x, this.y)) {
+          this._resolveOverlap(terrain);
+        }
+        this._checkPortals(game);
+        this._checkWater(game);
+        return;
+      }
     }
 
     if (this._collidesTerrain(terrain, this.x, this.y)) {
-      for (let lift = 1; lift <= 8; lift++) {
-        if (!this._collidesTerrain(terrain, this.x, this.y - lift)) {
-          this.y -= lift;
-          break;
-        }
-      }
+      this._resolveOverlap(terrain);
     }
 
     // --- SMOOTH WALKING & SLOPE CLIMBING ---
@@ -4661,6 +5036,7 @@ class Neuron {
       const speed = Math.hypot(this.vx, this.vy);
       const substeps = Math.max(1, Math.ceil((speed * dt) / 3.5));
       const sdt = dt / substeps;
+      const fallDmgOn = Boolean(game._activeSetting ? game._activeSetting('fallDamage') : game.settings.fallDamage);
 
       for (let s = 0; s < substeps; s++) {
         const nextX = clamp(this.x + this.vx * sdt, 20, WORLD_WIDTH - 20);
@@ -4671,7 +5047,7 @@ class Neuron {
           this.y = nextY;
           if (this.vy > 12) this.grounded = false;
         } else {
-          const normal = terrain.getSurfaceNormal(nextX, nextY);
+          const normal = this._getCollisionNormal(terrain, nextX, nextY, this.vx, this.vy);
           const impactSpeed = -(this.vx * normal.x + this.vy * normal.y);
 
           if (this.tumbling && impactSpeed > 120) {
@@ -4683,7 +5059,7 @@ class Neuron {
             this.squashX = 1.24;
             this.squashY = 0.78;
             game.audio.playBounce(clamp(impactSpeed / 360, 0.2, 1));
-            if (game.settings.fallDamage && impactSpeed > 330) {
+            if (fallDmgOn && impactSpeed > 330) {
               const fd = Math.floor((impactSpeed - 310) * 0.085);
               if (fd > 2) this.damage(fd, game);
             }
@@ -4696,7 +5072,7 @@ class Neuron {
               this.squashY = 0.8;
               game.audio.playBounce(clamp(this.vy / 450, 0.12, 0.55));
             }
-            if (game.settings.fallDamage && this.vy > 365) {
+            if (fallDmgOn && this.vy > 365) {
               const fd = Math.floor((this.vy - 345) * 0.08);
               if (fd > 2) this.damage(fd, game);
             }
@@ -4742,6 +5118,53 @@ class Neuron {
     this._checkWater(game);
   }
 
+  _getCollisionNormal(terrain, cx, cy, fallbackVx = 0, fallbackVy = 0) {
+    let nx = 0;
+    let ny = 0;
+    const sampleR = this.radius + 3;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const sx = cx + Math.cos(a) * sampleR;
+      const sy = cy + Math.sin(a) * sampleR;
+      if (!terrain.isSolid(sx, sy)) {
+        nx += Math.cos(a);
+        ny += Math.sin(a);
+      }
+    }
+    const len = Math.hypot(nx, ny);
+    if (len >= 0.05) return { x: nx / len, y: ny / len };
+    // Fallback to opposite of incoming velocity if embedded deeply
+    const vLen = Math.hypot(fallbackVx, fallbackVy);
+    if (vLen > 0.1) return { x: -fallbackVx / vLen, y: -fallbackVy / vLen };
+    return terrain.getSurfaceNormal(cx, cy);
+  }
+
+  _resolveOverlap(terrain) {
+    if (!this._collidesTerrain(terrain, this.x, this.y)) return false;
+    // Prefer escaping toward open air direction computed from ring sample
+    const n = this._getCollisionNormal(terrain, this.x, this.y, 0, 1);
+    const baseAng = Math.atan2(n.y, n.x);
+    for (const r of [2, 4, 6, 9, 13, 18, 24]) {
+      // Check preferred open-air angle first, then fan out across 16 angles
+      const testAngles = [baseAng];
+      for (let i = 1; i <= 8; i++) {
+        const off = (i / 8) * Math.PI;
+        testAngles.push(baseAng + off);
+        if (i < 8) testAngles.push(baseAng - off);
+      }
+      for (const a of testAngles) {
+        const tx = clamp(this.x + Math.cos(a) * r, 22, WORLD_WIDTH - 22);
+        const ty = clamp(this.y + Math.sin(a) * r, 20, WORLD_HEIGHT + 40);
+        if (!this._collidesTerrain(terrain, tx, ty)) {
+          this.x = tx;
+          this.y = ty;
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   _checkPortals(game) {
     if (this.portalCooldown > 0 || !game.portals || game.portals.length < 2) return;
     if (this.grounded && Math.hypot(this.vx, this.vy) < 25) return;
@@ -4749,11 +5172,13 @@ class Neuron {
       if (!p.partner) continue;
       if (Math.hypot(this.x - p.x, this.y - p.y) < p.radius + 6) {
         const dest = p.partner;
+        if (game.terrain.isSolid(dest.x, dest.y)) continue;
         this.portalCooldown = 1.0;
         this.rope.active = false;
         game.particles.spawnBurst(p.x, p.y, p.color, 18);
         this.x = dest.x;
         this.y = dest.y;
+        this._resolveOverlap(game.terrain);
         this.vy = Math.min(this.vy, -80);
         for (const seg of this.tail) {
           seg.x = this.x;
@@ -4871,41 +5296,72 @@ class RunningSheep {
     const t = game.terrain;
     this.vy += game.getGravity() * dt;
     this.vx = this.dir * 195;
+    if (this.portalCooldown > 0) this.portalCooldown = Math.max(0, this.portalCooldown - dt);
 
-    const nx = clamp(this.x + this.vx * dt, 22, WORLD_WIDTH - 22);
-    const ny = this.y + this.vy * dt;
+    const substeps = Math.max(1, Math.ceil((Math.hypot(this.vx, this.vy) * dt) / 5));
+    const sdt = dt / substeps;
 
-    // Bounce off world walls
-    if (nx <= 24 || nx >= WORLD_WIDTH - 24) {
-      this.dir *= -1;
-    }
+    for (let s = 0; s < substeps; s++) {
+      const nx = clamp(this.x + this.vx * sdt, 22, WORLD_WIDTH - 22);
+      const ny = this.y + this.vy * sdt;
 
-    // Climb slopes or reverse at steep walls
-    let moved = false;
-    for (let climb = 0; climb <= 18; climb++) {
-      if (!t.isSolid(nx, this.y - climb + 4) && !t.isSolid(nx, this.y - climb - 6)) {
-        this.x = nx;
-        if (this.grounded || this.vy >= 0) {
-          if (t.isSolid(nx, ny + 8)) {
-            this.y = this.y - climb;
+      // Bounce off world walls
+      if (nx <= 24 || nx >= WORLD_WIDTH - 24) {
+        this.dir *= -1;
+        this.vx = this.dir * 195;
+      }
+
+      // Ceiling collision bounce (cavern / fortress roofs)
+      if (this.vy < 0 && t.isSolid(this.x, ny - 8)) {
+        this.vy = Math.abs(this.vy) * 0.35;
+        game.audio.playBounce(0.35);
+      }
+
+      // Climb gentle slopes or reverse cleanly at steep walls / thin girders
+      let moved = false;
+      for (let climb = 0; climb <= 16; climb++) {
+        const testY = this.y - climb;
+        if (!t.isSolid(nx, testY + 4) && !t.isSolid(nx, testY - 6)) {
+          this.x = nx;
+          if (this.vy >= 0 && t.isSolid(nx, testY + 9)) {
+            this.y = testY;
+            this.vy = 0;
+            this.grounded = true;
+          } else if (t.isSolid(nx, ny + 8) && this.vy >= 0) {
+            this.y = Math.min(testY, ny);
             this.vy = 0;
             this.grounded = true;
           } else {
-            this.y = ny;
+            this.y = Math.max(22, ny);
             this.grounded = false;
           }
-        } else {
-          this.y = ny;
+          moved = true;
+          break;
         }
-        moved = true;
+      }
+
+      if (!moved) {
+        this.dir *= -1;
+        this.vx = this.dir * 195;
+        this.vy = Math.min(this.vy, -155);
+        game.audio.playBounce(0.5);
         break;
       }
-    }
 
-    if (!moved) {
-      this.dir *= -1;
-      this.vy = -170;
-      game.audio.playBounce(0.5);
+      // Portal warping for Running Sheep!
+      if ((this.portalCooldown || 0) <= 0 && game.portals && game.portals.length >= 2) {
+        for (const p of game.portals) {
+          if (!p.partner || t.isSolid(p.partner.x, p.partner.y)) continue;
+          if (Math.hypot(this.x - p.x, this.y - p.y) < p.radius + 6) {
+            this.x = p.partner.x;
+            this.y = p.partner.y;
+            this.portalCooldown = 0.9;
+            game.audio.playPortal();
+            game.particles.spawnBurst(p.partner.x, p.partner.y, p.partner.color, 14);
+            break;
+          }
+        }
+      }
     }
 
     // Cute signature sheep hop while running!
@@ -5072,6 +5528,11 @@ class Projectile {
         this.detonate(game);
         return;
       }
+    }
+
+    if (this.age > 11.0) {
+      this.alive = false;
+      return;
     }
 
     const speed = Math.hypot(this.vx, this.vy);
@@ -5266,18 +5727,47 @@ class BioMine {
     if (!this.alive) return;
     this.pulse += dt * (this.triggered ? 18 : 4);
 
-    if (!game.terrain.isSolid(this.x, this.y + 7)) {
+    const onGround = game.terrain.isSolid(this.x, this.y + 7);
+    const speed = Math.hypot(this.vx, this.vy);
+    if (!onGround || speed > 28 || this.vy < -5) {
       this.vy += game.getGravity() * dt;
-      this.y += this.vy * dt;
-      this.x += this.vx * dt;
-      if (this.y >= game.waterLevel) {
-        this.alive = false;
-        game.particles.spawnWaterSplash(this.x, game.waterLevel, game.theme, 10);
-        return;
+      const moveSpd = Math.hypot(this.vx, this.vy);
+      const steps = Math.max(1, Math.ceil((moveSpd * dt) / 3));
+      const sdt = dt / steps;
+      for (let i = 0; i < steps; i++) {
+        const nx = clamp(this.x + this.vx * sdt, 16, WORLD_WIDTH - 16);
+        const ny = this.y + this.vy * sdt;
+        if (ny >= game.waterLevel) {
+          this.alive = false;
+          game.particles.spawnWaterSplash(nx, game.waterLevel, game.theme, 10);
+          return;
+        }
+        if (game.terrain.isSolid(nx, ny + 6)) {
+          const norm = game.terrain.getSurfaceNormal(nx, ny + 6);
+          const dot = this.vx * norm.x + this.vy * norm.y;
+          if (dot < 0) {
+            if (Math.abs(dot) > 40) {
+              game.audio.playBounce(clamp(Math.abs(dot) / 360, 0.2, 0.9));
+            }
+            this.vx -= 1.42 * dot * norm.x;
+            this.vy -= 1.42 * dot * norm.y;
+            this.vx *= 0.84;
+            this.vy *= 0.84;
+          }
+          this.x = clamp(nx + norm.x * 2.0, 16, WORLD_WIDTH - 16);
+          this.y = ny + norm.y * 2.0;
+          if (norm.y < -0.55 && Math.hypot(this.vx, this.vy) < 34) {
+            this.vy = 0;
+            this.vx *= 0.65;
+          }
+          break;
+        }
+        this.x = nx;
+        this.y = ny;
       }
     } else {
       this.vy = 0;
-      this.vx *= 0.8;
+      this.vx *= 0.72;
     }
 
     if (!this.armed) {
@@ -5289,7 +5779,10 @@ class BioMine {
     if (!this.triggered) {
       for (const n of game.neurons) {
         if (!n.alive || n.dying) continue;
-        if (Math.hypot(n.x - this.x, n.y - this.y) < 46) {
+        if (
+          Math.hypot(n.x - this.x, n.y - this.y) < 42 &&
+          !game.terrain.raycast(this.x, this.y, n.x, n.y, 4).hit
+        ) {
           this.triggered = true;
           game.audio.playTick(true);
           break;
@@ -5332,15 +5825,30 @@ class NeuroCrate {
     if (!game.terrain.isSolid(this.x, this.y + 12)) {
       if (this.parachuting) {
         this.vy = 62;
-        this.x = clamp(this.x + game.wind * 0.14 * dt, 60, WORLD_WIDTH - 60);
+        const driftX = clamp(this.x + game.wind * 0.14 * dt, 60, WORLD_WIDTH - 60);
+        const leadX = driftX + Math.sign(game.wind) * 10;
+        if (
+          !game.terrain.isSolid(driftX, this.y) &&
+          !game.terrain.isSolid(leadX, this.y) &&
+          !game.terrain.isSolid(driftX, this.y - 8) &&
+          !game.terrain.isSolid(driftX, this.y + 10)
+        ) {
+          this.x = driftX;
+        }
       } else {
         this.vy += game.getGravity() * dt;
       }
-      this.y += this.vy * dt;
-      if (this.y >= game.waterLevel) {
+      const nextY = this.y + this.vy * dt;
+      if (nextY >= game.waterLevel) {
         this.alive = false;
         game.particles.spawnWaterSplash(this.x, game.waterLevel, game.theme, 10);
         return;
+      }
+      if (game.terrain.isSolid(this.x, nextY + 12) || game.terrain.isSolid(this.x, nextY)) {
+        this.parachuting = false;
+        this.vy = 0;
+      } else {
+        this.y = nextY;
       }
     } else {
       this.parachuting = false;
@@ -5729,16 +6237,19 @@ class BotAI {
       this.walkTime -= dt;
       if (this.walkDir < 0) input.left = true;
       if (this.walkDir > 0) input.right = true;
-      // Avoid walking off into water
-      const probeX = neuron.x + this.walkDir * 22;
+      // Avoid walking off steep drops/water or into armed mines
+      const probeX = neuron.x + this.walkDir * 16;
       let groundAhead = false;
-      for (let py = neuron.y; py < Math.min(game.waterLevel - 10, neuron.y + 85); py += 6) {
+      for (let py = neuron.y - 4; py < Math.min(game.waterLevel - 10, neuron.y + 68); py += 6) {
         if (game.terrain.isSolid(probeX, py)) {
           groundAhead = true;
           break;
         }
       }
-      if (!groundAhead || this.walkTime <= 0) {
+      const nearMine = (game.mines || []).some(
+        (m) => m.alive && Math.hypot(m.x - probeX, m.y - neuron.y) < 58
+      );
+      if (!groundAhead || nearMine || this.walkTime <= 0) {
         // Recompute exact aim from new position!
         this.plan = this._computePlan(neuron, game, diff, true) || this.plan;
         game.selectWeapon(this.plan.weaponId, true);
@@ -5750,6 +6261,10 @@ class BotAI {
     }
 
     if (this.state === 'aiming') {
+      if (game.phase !== 'aiming') {
+        this.state = 'done';
+        return input;
+      }
       if (this.plan.weaponId === 'airstrike') {
         this.timer -= dt;
         if (this.timer <= 0) {
@@ -5780,10 +6295,9 @@ class BotAI {
         } else {
           game.fireCurrentWeapon(1.0);
           // If shotgun still has 2nd shot remaining, re-aim briefly!
-          if (w.id === 'shotgun' && game.shotsLeftThisTurn > 0) {
+          if (w.id === 'shotgun' && game.shotsLeftThisTurn > 0 && game.phase === 'aiming') {
             this.state = 'aiming';
             this.timer = 0.45;
-            // Slightly re-target in case enemy got knocked back!
             const updated = this._computePlan(neuron, game, diff, true, 'shotgun');
             if (updated) this.plan = updated;
           } else {
@@ -5805,6 +6319,10 @@ class BotAI {
     }
 
     return input;
+  }
+
+  _botRand(min, max) {
+    return min + Math.random() * (max - min);
   }
 
   _computePlan(neuron, game, diff, skipWalk = false, forceWeapon = null) {
@@ -5832,7 +6350,7 @@ class BotAI {
       }
       if (walkTime === 0 && Math.random() < 0.45) {
         walkDir = Math.random() < 0.5 ? -1 : 1;
-        walkTime = randRange(0.25, 0.75);
+        walkTime = this._botRand(0.25, 0.75);
       }
     }
 
@@ -5860,7 +6378,7 @@ class BotAI {
           const ray = game.terrain.raycast(neuron.x, neuron.y - 4, t.x, t.y - 4, 3);
           if (!ray.hit) {
             const baseAng = Math.atan2(t.y - neuron.y, t.x - neuron.x);
-            const jitter = randRange(-diff.angleJitter * 0.65, diff.angleJitter * 0.65);
+            const jitter = this._botRand(-diff.angleJitter * 0.65, diff.angleJitter * 0.65);
             if (forceWeapon === 'shotgun' || entry.dist < 240 || t.hp <= 48 || t.y > game.waterLevel - 150) {
               return {
                 weaponId: 'shotgun',
@@ -5887,7 +6405,7 @@ class BotAI {
       if (!skyRay.hit && directRay.hit) {
         return {
           weaponId: 'airstrike',
-          targetX: bestTarget.x + randRange(-25, 25) - game.wind * 0.35,
+          targetX: bestTarget.x + this._botRand(-25, 25) - game.wind * 0.35,
           targetY: bestTarget.y,
           walkDir: 0,
           walkTime: 0,
@@ -5895,7 +6413,7 @@ class BotAI {
       }
     }
 
-    // 3. Ballistic Solver across candidate weapons (Bazooka, Grenade, Cluster, Supernova)
+    // 3. Ballistic Solver across candidate weapons (Bazooka, Grenade, Cluster, Banana, Supernova)
     const candidateWeapons = ['bazooka', 'grenade'];
     if ((team.ammo.cluster || 0) > 0 && Math.random() < diff.useSpecials) {
       candidateWeapons.push('cluster');
@@ -5913,7 +6431,7 @@ class BotAI {
       y: s.target.y,
       weight: 1.0,
     }));
-    if (diff.useNodes && game.settings.synapseFeatures) {
+    if (diff.useNodes && game._activeSetting('synapseFeatures')) {
       for (const node of game.synapseNodes) {
         if (!node.active) continue;
         for (const e of enemies) {
@@ -5933,7 +6451,6 @@ class BotAI {
       for (const pt of aimPoints) {
         const dx = pt.x - neuron.x;
         const dir = dx >= 0 ? 1 : -1;
-        // Try a sweep of angles and powers
         const angleCount = Math.max(7, Math.floor(diff.simSteps / 3));
         for (let ai = 0; ai < angleCount; ai++) {
           const elev = lerp(-1.38, 0.18, ai / (angleCount - 1));
@@ -5941,11 +6458,9 @@ class BotAI {
           for (const power of [0.32, 0.52, 0.72, 0.9, 1.0]) {
             const sim = this._simulateShot(neuron, weapon, angle, power, game);
             if (!sim) continue;
-            // Avoid blowing ourselves up!
             const selfDist = Math.hypot(sim.x - neuron.x, sim.y - neuron.y);
             if (selfDist < weapon.blastRadius + 24) continue;
 
-            // Score splash damage to enemies vs friendly fire
             let score = 0;
             for (const n of game.neurons) {
               if (!n.alive || n.dying) continue;
@@ -5961,7 +6476,6 @@ class BotAI {
               }
             }
 
-            // Proximity tiebreaker toward target point
             const distToPt = Math.hypot(sim.x - pt.x, sim.y - pt.y);
             score += Math.max(0, 60 - distToPt * 0.25) * pt.weight;
 
@@ -5982,17 +6496,32 @@ class BotAI {
     }
 
     if (bestShot) {
-      bestShot.angle += randRange(-diff.angleJitter, diff.angleJitter);
-      bestShot.power = clamp(bestShot.power + randRange(-diff.powerJitter, diff.powerJitter), 0.18, 1.0);
+      bestShot.angle += this._botRand(-diff.angleJitter, diff.angleJitter);
+      bestShot.power = clamp(bestShot.power + this._botRand(-diff.powerJitter, diff.powerJitter), 0.18, 1.0);
       return bestShot;
     }
 
-    // Fallback high-arc shot toward closest enemy
+    // Fallback shot: pick first angle with >= 36px clearance so bots inside caves/fortresses don't blow themselves up
     const fallbackDir = bestTarget.x >= neuron.x ? 1 : -1;
+    let fallbackAngle = fallbackDir === 1 ? -0.55 : Math.PI + 0.55;
+    for (const elev of [-0.5, -0.85, -0.25, -1.2, 0.0]) {
+      const ang = fallbackDir === 1 ? elev : Math.PI - elev;
+      const ray = game.terrain.raycast(
+        neuron.x + Math.cos(ang) * 16,
+        neuron.y + Math.sin(ang) * 16,
+        neuron.x + Math.cos(ang) * 52,
+        neuron.y + Math.sin(ang) * 52,
+        3
+      );
+      if (!ray.hit) {
+        fallbackAngle = ang;
+        break;
+      }
+    }
     return {
       weaponId: 'bazooka',
-      angle: fallbackDir === 1 ? -0.85 : Math.PI + 0.85,
-      power: 0.65,
+      angle: fallbackAngle,
+      power: 0.62,
       walkDir,
       walkTime,
     };
@@ -8124,10 +8653,12 @@ class SynapseGame {
     if (customSpots) {
       ({ pAx, pAy, pBx, pBy } = customSpots);
     } else {
-      pAx = randRange(360, 680);
-      pAy = Math.max(150, this.terrain.findSurfaceY(pAx, 40, this.waterLevel - 80) - 95);
-      pBx = randRange(1320, 1640);
-      pBy = Math.max(150, this.terrain.findSurfaceY(pBx, 40, this.waterLevel - 80) - 95);
+      const a = this.terrain.findOpenAirPoint(300, 740, this.waterLevel, 28);
+      const b = this.terrain.findOpenAirPoint(1260, 1700, this.waterLevel, 28);
+      pAx = a.x;
+      pAy = a.y;
+      pBx = b.x;
+      pBy = b.y;
     }
     const pA = new SynapticPortal(pAx, pAy, 'A', '#38f2d8');
     const pB = new SynapticPortal(pBx, pBy, 'B', '#fbbf24');
@@ -8835,6 +9366,16 @@ class SynapseGame {
       return;
     }
 
+    // Sudden Death tide rise: immediately drown submerged neurons BEFORE choosing next team/neuron!
+    if (this.suddenDeath && this.turnNumber > 0) {
+      this.waterLevel = Math.max(260, this.waterLevel - 28);
+      this.particles.spawnCallout(this.camera.x, this.waterLevel - 40, '⚠️ ПРИЛИВ ЛИКВОРА!', '#fb7165');
+      this.addKillFeed('🌊 Внезапная смерть: уровень ликвора поднялся!');
+      for (const n of this.neurons) {
+        if (n.alive && !n.dying) n._checkWater(this);
+      }
+    }
+
     // Check alliance side win condition (supports Co-op alliances!)
     const aliveSides = new Set(
       this.neurons.filter((n) => n.alive && !n.dying).map((n) => n.side)
@@ -8854,12 +9395,6 @@ class SynapseGame {
 
     this.turnNumber++;
 
-    if (this.suddenDeath) {
-      this.waterLevel = Math.max(260, this.waterLevel - 28);
-      this.particles.spawnCallout(this.camera.x, this.waterLevel - 40, '⚠️ ПРИЛИВ ЛИКВОРА!', '#fb7165');
-      this.addKillFeed('🌊 Внезапная смерть: уровень ликвора поднялся!');
-    }
-
     if (this._activeSetting('synapseFeatures') && this.turnNumber > 1 && this.turnNumber % 3 === 1) {
       const nextEv = BIO_EVENTS[Math.floor(nextRand() * BIO_EVENTS.length)];
       this.activeBioEvent = nextEv;
@@ -8873,7 +9408,7 @@ class SynapseGame {
     const crateFreq = this._activeSetting('crateFrequency');
     const crateChance = crateFreq === 'frequent' ? 0.58 : crateFreq === 'normal' ? 0.34 : 0;
     if (this.turnNumber > 1 && this.crates.length < 3 && nextRand() < crateChance) {
-      this._spawnCrate();
+      this._spawnCrate(false);
     }
 
     for (let step = 1; step <= this.teams.length; step++) {
@@ -9057,13 +9592,37 @@ class SynapseGame {
     this.wind = randRange(-maxW, maxW) * this.activeBioEvent.windMult;
   }
 
-  _spawnCrate() {
-    const x = randRange(210, WORLD_WIDTH - 210);
-    const y = this.terrain.isCavern ? 290 : 55;
+  _spawnCrate(preferViewport = false) {
+    let minX = 180;
+    let maxX = WORLD_WIDTH - 180;
+    if (preferViewport && this.renderer && this.camera) {
+      const halfVis = ((this.renderer.viewW || 1280) * 0.5) / Math.max(0.45, this.camera.zoom);
+      minX = clamp(this.camera.x - halfVis * 0.72, 160, WORLD_WIDTH - 240);
+      maxX = clamp(this.camera.x + halfVis * 0.72, minX + 80, WORLD_WIDTH - 160);
+    }
+    const spot = this.terrain.findCrateDropSpot(this.waterLevel, minX, maxX);
     const roll = nextRand();
     const kind = roll < 0.42 ? 'medkit' : roll < 0.78 ? 'weapon' : 'overdrive';
-    this.crates.push(new NeuroCrate(x, y, kind));
+    const crate = new NeuroCrate(spot.x, spot.y, kind);
+    this.crates.push(crate);
     this.addKillFeed('📦 Сброшена Нейро-капсула!');
+    return crate;
+  }
+
+  dropCrateOnDemand() {
+    if (this.inLobby || this.paused || this.phase === 'game_over') return false;
+    if (this.isOnline && !this.isLocalControllerForActive()) return false;
+    if (this.crates.length >= 6) {
+      const cx = this.activeNeuron ? this.activeNeuron.x : this.camera.x;
+      const cy = this.activeNeuron ? this.activeNeuron.y - 42 : this.camera.y;
+      this.particles.spawnCallout(cx, cy, 'Макс. 6 капсул на карте!', '#fbbf24');
+      return false;
+    }
+    const crate = this._spawnCrate(true);
+    this.audio.playPickup();
+    this.particles.spawnCallout(crate.x, crate.y + 18, '📦 Парашют-капсула!', '#fef08a');
+    this.syncHud();
+    return true;
   }
 
   selectWeapon(weaponId, silent = false) {
@@ -9399,6 +9958,22 @@ class SynapseGame {
 
     // Myelin Bridge construction (free offline/training; consumes turn online for exact replay sync)
     if (w.category === 'girder') {
+      const cosA = Math.cos(-n.aimAngle);
+      const sinA = Math.sin(-n.aimAngle);
+      const halfL = 74 + 14;
+      const halfT = 9 + 14;
+      const overlapsNeuron = this.neurons.some((unit) => {
+        if (!unit.alive || unit.dying) return false;
+        const dx = unit.x - wx;
+        const dy = unit.y - wy;
+        const lx = dx * cosA - dy * sinA;
+        const ly = dx * sinA + dy * cosA;
+        return Math.abs(lx) <= halfL && Math.abs(ly) <= halfT;
+      });
+      if (overlapsNeuron) {
+        this.particles.spawnCallout(wx, wy - 24, 'НЕЛЬЗЯ НА НЕЙРОН!', '#fb7165');
+        return;
+      }
       if (Number.isFinite(team.ammo[w.id])) team.ammo[w.id]--;
       this.terrain.buildGirder(wx, wy, n.aimAngle, 148, 18, this.theme);
       this.audio.playBounce(0.75);
@@ -9700,7 +10275,7 @@ class SynapseGame {
       fl.delay -= simDt;
       if (fl.delay <= 0) {
         const o = fl.owner;
-        if (o && o.alive) {
+        if (o && o.alive && !o.dying) {
           this.projectiles.push(
             new Projectile({
               type: 'flame',
@@ -9719,28 +10294,38 @@ class SynapseGame {
       }
     }
 
-    if (this.drillTimer > 0 && this.activeNeuron && this.activeNeuron.alive) {
-      this.drillTimer -= simDt;
+    if (this.drillTimer > 0 && this.activeNeuron && this.activeNeuron.alive && !this.activeNeuron.dying) {
       const n = this.activeNeuron;
-      const dx = Math.cos(this.drillAngle);
-      const dy = Math.sin(this.drillAngle);
-      n.x = clamp(n.x + dx * 105 * simDt, 28, WORLD_WIDTH - 28);
-      n.y = clamp(n.y + dy * 105 * simDt, 28, this.waterLevel - 14);
-      n.vx = 0;
-      n.vy = 0;
-      this.terrain.carveCrater(n.x + dx * 12, n.y + dy * 12, 22, this.theme);
-      if (Math.random() < 0.7) {
-        this.particles.spawnSpark(
-          n.x + dx * 14,
-          n.y + dy * 14,
-          -dx * 120 + randRange(-50, 50),
-          -dy * 120 + randRange(-50, 50),
-          '#f472b6',
-          3.5,
-          0.35
-        );
+      if (n.y >= this.waterLevel - 4) {
+        this.drillTimer = 0;
+        n._checkWater(this);
+      } else {
+        this.drillTimer -= simDt;
+        const dx = Math.cos(this.drillAngle);
+        const dy = Math.sin(this.drillAngle);
+        n.x = clamp(n.x + dx * 105 * simDt, 28, WORLD_WIDTH - 28);
+        n.y = Math.max(28, n.y + dy * 105 * simDt);
+        n.vx = 0;
+        n.vy = 0;
+        this.terrain.carveCrater(n.x + dx * 12, n.y + dy * 12, 22, this.theme);
+        if (Math.random() < 0.7) {
+          this.particles.spawnSpark(
+            n.x + dx * 14,
+            n.y + dy * 14,
+            -dx * 120 + randRange(-50, 50),
+            -dy * 120 + randRange(-50, 50),
+            '#f472b6',
+            3.5,
+            0.35
+          );
+        }
+        if (n.y >= this.waterLevel - 4) {
+          this.drillTimer = 0;
+          n._checkWater(this);
+        } else if (this.drillTimer <= 0) {
+          this._enterRetreat(2.5);
+        }
       }
-      if (this.drillTimer <= 0) this._enterRetreat(2.5);
     }
 
     let activeInput = null;
@@ -9859,6 +10444,24 @@ class SynapseGame {
     for (const portal of this.portals) portal.update(simDt);
     this.particles.update(simDt, this.getGravity());
 
+    // Stop drilling immediately if the active neuron dies or drowns
+    if (this.drillTimer > 0 && (!this.activeNeuron || !this.activeNeuron.alive || this.activeNeuron.dying)) {
+      this.drillTimer = 0;
+    }
+
+    // Bug #2 fix: if active neuron drowned/died during aiming/charging/retreat (incl. Sudden Death or ∞ timer),
+    // immediately transition to resolving so the turn passes cleanly!
+    if (
+      (this.phase === 'aiming' || this.phase === 'charging' || this.phase === 'retreat') &&
+      (!this.activeNeuron || !this.activeNeuron.alive || this.activeNeuron.dying)
+    ) {
+      this.audio.stopCharge();
+      this.chargePower = 0;
+      this.phase = 'resolving';
+      this.resolveGrace = this.isTraining ? 0.45 : 0.8;
+      this.resolveElapsed = 0;
+    }
+
     if (
       this.phase === 'firing' &&
       this.projectiles.length === 0 &&
@@ -9880,10 +10483,11 @@ class SynapseGame {
     if (this.phase === 'resolving') {
       this.resolveElapsed = (this.resolveElapsed || 0) + simDt;
       const anyActiveMine = this.mines.some((m) => m.triggered);
+      const anyDying = this.neurons.some((n) => n.dying);
       const anyMoving = this.neurons.some((n) => !n.isSettled());
-      const maxResolve = this.isTraining ? 1.8 : 4.2;
+      const maxResolve = anyDying ? 8.0 : this.isTraining ? 1.8 : 4.2;
       if (
-        (this.projectiles.length === 0 && this.sheeps.length === 0 && !anyActiveMine && !anyMoving) ||
+        (this.projectiles.length === 0 && this.sheeps.length === 0 && !anyActiveMine && !anyDying && !anyMoving) ||
         (this.projectiles.length === 0 && this.sheeps.length === 0 && !anyActiveMine && this.resolveElapsed >= maxResolve)
       ) {
         this.resolveGrace -= simDt;
@@ -9984,7 +10588,11 @@ class SynapseGame {
 
     if (n.rope.active) {
       n.rope.active = false;
-      n.vy -= 120;
+      n.vy = Math.min(n.vy * 0.6 - 220, -295);
+      n.vx = clamp(n.vx * 1.08 + n.facing * 65, -360, 360);
+      n._resolveOverlap(this.terrain);
+      n.squashX = 0.8;
+      n.squashY = 1.24;
       this.audio.playJump(false);
       return;
     }
@@ -10039,6 +10647,11 @@ class SynapseGame {
       }
       if (e.code === 'KeyF') {
         if (this.isLocalHumanTurn()) this.activateOverdrive();
+        return;
+      }
+      if (e.code === 'KeyK') {
+        this.audio.ensureContext();
+        this.dropCrateOnDemand();
         return;
       }
       if (e.code === 'Enter' || e.code === 'KeyQ') {
@@ -11133,6 +11746,10 @@ function initUI(game) {
     const active = game.getActiveNeuron();
     if (active) game.focusOn(active.x, active.y);
   });
+  $('btn-drop-crate').addEventListener('click', () => {
+    game.audio.ensureContext();
+    game.dropCrateOnDemand();
+  });
 
   function togglePause() {
     if (game.inLobby || game.phase === 'game_over') return;
@@ -11334,6 +11951,8 @@ function initUI(game) {
       $('btn-walk-right').disabled = !canMove;
       $('btn-aim-up').disabled = !humanActive;
       $('btn-aim-down').disabled = !humanActive;
+      $('btn-drop-crate').disabled =
+        g.inLobby || g.phase === 'game_over' || (g.isOnline && !g.isLocalControllerForActive());
 
       fireBtn.textContent = hasSheep
         ? '💥 Подорвать!'

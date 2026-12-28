@@ -887,6 +887,10 @@ function initUI(game) {
     const active = game.getActiveNeuron();
     if (active) game.focusOn(active.x, active.y);
   });
+  $('btn-drop-crate').addEventListener('click', () => {
+    game.audio.ensureContext();
+    game.dropCrateOnDemand();
+  });
 
   function togglePause() {
     if (game.inLobby || game.phase === 'game_over') return;
@@ -1088,6 +1092,8 @@ function initUI(game) {
       $('btn-walk-right').disabled = !canMove;
       $('btn-aim-up').disabled = !humanActive;
       $('btn-aim-down').disabled = !humanActive;
+      $('btn-drop-crate').disabled =
+        g.inLobby || g.phase === 'game_over' || (g.isOnline && !g.isLocalControllerForActive());
 
       fireBtn.textContent = hasSheep
         ? '💥 Подорвать!'

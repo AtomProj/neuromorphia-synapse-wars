@@ -1366,6 +1366,32 @@ kbd {
   background: rgba(56, 189, 248, 0.28);
 }
 
+.btn-crate-drop {
+  border-color: rgba(254, 240, 138, 0.45);
+  color: #fef08a;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.btn-crate-drop:hover:not(:disabled) {
+  background: rgba(254, 240, 138, 0.16);
+  border-color: rgba(254, 240, 138, 0.72);
+}
+
+.pill-group-maps {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 680px) {
+  .pill-group-maps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .btn-crate-drop {
+    padding: 6px 8px;
+    font-size: 0.76rem;
+  }
+}
+
 .acct-error {
   font-size: 0.78rem;
   color: var(--danger);

@@ -24,7 +24,10 @@ const ALLOWED_ACTIONS = new Set([
   'supernova', 'teleport', 'timeout',
 ]);
 
-const ALLOWED_MAPS = new Set(['cortex', 'bridges', 'cavern', 'islands', 'random']);
+const ALLOWED_MAPS = new Set([
+  'cortex', 'bridges', 'cavern', 'islands',
+  'canyon', 'hippocampus', 'towers', 'fortress', 'random',
+]);
 const ALLOWED_DIFFS = new Set(['novice', 'tactician', 'genius', 'overmind']);
 const ALLOWED_WINDS = new Set(['none', 'normal', 'storm']);
 const ALLOWED_GRAVS = new Set(['low', 'normal', 'high']);

@@ -290,67 +290,128 @@ class Neuron {
       }
     }
 
-    // --- AXON GRAPPLE ROPE ---
+    // --- AXON GRAPPLE ROPE (Sub-stepped pendulum + zero ceiling sticking!) ---
     if (this.rope.active) {
       this.grounded = false;
       this.tumbling = false;
       this.isWalking = false;
-      if (input) {
-        if (input.left) this.vx -= 440 * dt;
-        if (input.right) this.vx += 440 * dt;
-        if (input.up) this.rope.length = Math.max(36, this.rope.length - 200 * dt);
-        if (input.down) this.rope.length = Math.min(this.rope.maxLength, this.rope.length + 200 * dt);
-      }
-      this.vy += gravity * dt;
-      this.vx *= 0.995;
-      this.vy *= 0.995;
 
-      let nx = this.x + this.vx * dt;
-      let ny = this.y + this.vy * dt;
+      if (!terrain.isSolid(this.rope.ax, this.rope.ay)) {
+        this.rope.active = false;
+      } else {
+        const dx0 = this.x - this.rope.ax;
+        const dy0 = this.y - this.rope.ay;
+        const d0 = Math.hypot(dx0, dy0) || 1;
+        const ux0 = dx0 / d0;
+        const uy0 = dy0 / d0;
+        // Tangent vector perpendicular to the rope for responsive Worms swinging
+        const tx0 = -uy0;
+        const ty0 = ux0;
 
-      const dx = nx - this.rope.ax;
-      const dy = ny - this.rope.ay;
-      const d = Math.hypot(dx, dy);
-      if (d > this.rope.length && d > 0.001) {
-        const ux = dx / d;
-        const uy = dy / d;
-        nx = this.rope.ax + ux * this.rope.length;
-        ny = this.rope.ay + uy * this.rope.length;
-        const radial = this.vx * ux + this.vy * uy;
-        if (radial > 0) {
-          this.vx -= radial * ux;
-          this.vy -= radial * uy;
+        if (input) {
+          if (input.left) {
+            // Apply both horizontal and tangential swing force (whichever swings smoother)
+            this.vx -= 280 * dt;
+            const sign = tx0 < 0 ? 1 : -1;
+            this.vx += tx0 * sign * 240 * dt;
+            this.vy += ty0 * sign * 180 * dt;
+            this.facing = -1;
+          }
+          if (input.right) {
+            this.vx += 280 * dt;
+            const sign = tx0 > 0 ? 1 : -1;
+            this.vx += tx0 * sign * 240 * dt;
+            this.vy += ty0 * sign * 180 * dt;
+            this.facing = 1;
+          }
+          if (input.up) {
+            // Only reel shorter if moving slightly toward the anchor won't jam into ceiling/wall
+            const probeX = this.x - ux0 * 4;
+            const probeY = this.y - uy0 * 4;
+            if (!this._collidesTerrain(terrain, probeX, probeY)) {
+              this.rope.length = Math.max(30, this.rope.length - 205 * dt);
+            }
+          }
+          if (input.down) {
+            this.rope.length = Math.min(this.rope.maxLength, this.rope.length + 205 * dt);
+          }
         }
-      }
 
-      if (this._collidesTerrain(terrain, nx, ny)) {
-        const n = terrain.getSurfaceNormal(nx, ny);
-        const dot = this.vx * n.x + this.vy * n.y;
-        if (dot < 0) {
-          this.vx -= 1.4 * dot * n.x;
-          this.vy -= 1.4 * dot * n.y;
-          this.vx *= 0.65;
-          this.vy *= 0.65;
+        this.vy += gravity * dt;
+        const drag = Math.pow(0.86, dt);
+        this.vx *= drag;
+        this.vy *= drag;
+        const spdCap = 520;
+        const curSpd = Math.hypot(this.vx, this.vy);
+        if (curSpd > spdCap) {
+          this.vx = (this.vx / curSpd) * spdCap;
+          this.vy = (this.vy / curSpd) * spdCap;
         }
-        nx = this.x + n.x * 2;
-        ny = this.y + n.y * 2;
-      }
 
-      this.x = clamp(nx, 22, WORLD_WIDTH - 22);
-      this.y = clamp(ny, 20, WORLD_HEIGHT + 60);
-      if (!terrain.isSolid(this.rope.ax, this.rope.ay)) this.rope.active = false;
-      this._checkPortals(game);
-      this._checkWater(game);
-      return;
+        const substeps = Math.max(1, Math.ceil((Math.hypot(this.vx, this.vy) * dt) / 3));
+        const sdt = dt / substeps;
+
+        for (let s = 0; s < substeps; s++) {
+          let nx = this.x + this.vx * sdt;
+          let ny = this.y + this.vy * sdt;
+
+          // Taut rope constraint
+          const dx = nx - this.rope.ax;
+          const dy = ny - this.rope.ay;
+          const d = Math.hypot(dx, dy);
+          if (d > this.rope.length && d > 0.001) {
+            const ux = dx / d;
+            const uy = dy / d;
+            nx = this.rope.ax + ux * this.rope.length;
+            ny = this.rope.ay + uy * this.rope.length;
+            const radial = this.vx * ux + this.vy * uy;
+            if (radial > 0) {
+              this.vx -= radial * ux;
+              this.vy -= radial * uy;
+            }
+          }
+
+          if (this._collidesTerrain(terrain, nx, ny)) {
+            const n = this._getCollisionNormal(terrain, nx, ny, this.vx, this.vy);
+            const dot = this.vx * n.x + this.vy * n.y;
+            if (dot < 0) {
+              // Slide cleanly along ceiling/wall tangent instead of sticking!
+              this.vx -= 1.2 * dot * n.x;
+              this.vy -= 1.2 * dot * n.y;
+              this.vx *= 0.88;
+              this.vy *= 0.88;
+            }
+            // Gently step out along outward empty-air normal
+            const pushX = this.x + n.x * 1.5;
+            const pushY = this.y + n.y * 1.5;
+            if (!this._collidesTerrain(terrain, pushX, pushY)) {
+              this.x = clamp(pushX, 22, WORLD_WIDTH - 22);
+              this.y = clamp(pushY, 20, WORLD_HEIGHT + 60);
+            } else {
+              this._resolveOverlap(terrain);
+            }
+            // Ensure rope length doesn't force the neuron back inside the ceiling
+            const postD = Math.hypot(this.x - this.rope.ax, this.y - this.rope.ay);
+            if (postD > this.rope.length) {
+              this.rope.length = Math.min(this.rope.maxLength, postD + 1);
+            }
+          } else {
+            this.x = clamp(nx, 22, WORLD_WIDTH - 22);
+            this.y = clamp(ny, 20, WORLD_HEIGHT + 60);
+          }
+        }
+
+        if (this._collidesTerrain(terrain, this.x, this.y)) {
+          this._resolveOverlap(terrain);
+        }
+        this._checkPortals(game);
+        this._checkWater(game);
+        return;
+      }
     }
 
     if (this._collidesTerrain(terrain, this.x, this.y)) {
-      for (let lift = 1; lift <= 8; lift++) {
-        if (!this._collidesTerrain(terrain, this.x, this.y - lift)) {
-          this.y -= lift;
-          break;
-        }
-      }
+      this._resolveOverlap(terrain);
     }
 
     // --- SMOOTH WALKING & SLOPE CLIMBING ---
@@ -440,6 +501,7 @@ class Neuron {
       const speed = Math.hypot(this.vx, this.vy);
       const substeps = Math.max(1, Math.ceil((speed * dt) / 3.5));
       const sdt = dt / substeps;
+      const fallDmgOn = Boolean(game._activeSetting ? game._activeSetting('fallDamage') : game.settings.fallDamage);
 
       for (let s = 0; s < substeps; s++) {
         const nextX = clamp(this.x + this.vx * sdt, 20, WORLD_WIDTH - 20);
@@ -450,7 +512,7 @@ class Neuron {
           this.y = nextY;
           if (this.vy > 12) this.grounded = false;
         } else {
-          const normal = terrain.getSurfaceNormal(nextX, nextY);
+          const normal = this._getCollisionNormal(terrain, nextX, nextY, this.vx, this.vy);
           const impactSpeed = -(this.vx * normal.x + this.vy * normal.y);
 
           if (this.tumbling && impactSpeed > 120) {
@@ -462,7 +524,7 @@ class Neuron {
             this.squashX = 1.24;
             this.squashY = 0.78;
             game.audio.playBounce(clamp(impactSpeed / 360, 0.2, 1));
-            if (game.settings.fallDamage && impactSpeed > 330) {
+            if (fallDmgOn && impactSpeed > 330) {
               const fd = Math.floor((impactSpeed - 310) * 0.085);
               if (fd > 2) this.damage(fd, game);
             }
@@ -475,7 +537,7 @@ class Neuron {
               this.squashY = 0.8;
               game.audio.playBounce(clamp(this.vy / 450, 0.12, 0.55));
             }
-            if (game.settings.fallDamage && this.vy > 365) {
+            if (fallDmgOn && this.vy > 365) {
               const fd = Math.floor((this.vy - 345) * 0.08);
               if (fd > 2) this.damage(fd, game);
             }
@@ -521,6 +583,53 @@ class Neuron {
     this._checkWater(game);
   }
 
+  _getCollisionNormal(terrain, cx, cy, fallbackVx = 0, fallbackVy = 0) {
+    let nx = 0;
+    let ny = 0;
+    const sampleR = this.radius + 3;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const sx = cx + Math.cos(a) * sampleR;
+      const sy = cy + Math.sin(a) * sampleR;
+      if (!terrain.isSolid(sx, sy)) {
+        nx += Math.cos(a);
+        ny += Math.sin(a);
+      }
+    }
+    const len = Math.hypot(nx, ny);
+    if (len >= 0.05) return { x: nx / len, y: ny / len };
+    // Fallback to opposite of incoming velocity if embedded deeply
+    const vLen = Math.hypot(fallbackVx, fallbackVy);
+    if (vLen > 0.1) return { x: -fallbackVx / vLen, y: -fallbackVy / vLen };
+    return terrain.getSurfaceNormal(cx, cy);
+  }
+
+  _resolveOverlap(terrain) {
+    if (!this._collidesTerrain(terrain, this.x, this.y)) return false;
+    // Prefer escaping toward open air direction computed from ring sample
+    const n = this._getCollisionNormal(terrain, this.x, this.y, 0, 1);
+    const baseAng = Math.atan2(n.y, n.x);
+    for (const r of [2, 4, 6, 9, 13, 18, 24]) {
+      // Check preferred open-air angle first, then fan out across 16 angles
+      const testAngles = [baseAng];
+      for (let i = 1; i <= 8; i++) {
+        const off = (i / 8) * Math.PI;
+        testAngles.push(baseAng + off);
+        if (i < 8) testAngles.push(baseAng - off);
+      }
+      for (const a of testAngles) {
+        const tx = clamp(this.x + Math.cos(a) * r, 22, WORLD_WIDTH - 22);
+        const ty = clamp(this.y + Math.sin(a) * r, 20, WORLD_HEIGHT + 40);
+        if (!this._collidesTerrain(terrain, tx, ty)) {
+          this.x = tx;
+          this.y = ty;
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   _checkPortals(game) {
     if (this.portalCooldown > 0 || !game.portals || game.portals.length < 2) return;
     if (this.grounded && Math.hypot(this.vx, this.vy) < 25) return;
@@ -528,11 +637,13 @@ class Neuron {
       if (!p.partner) continue;
       if (Math.hypot(this.x - p.x, this.y - p.y) < p.radius + 6) {
         const dest = p.partner;
+        if (game.terrain.isSolid(dest.x, dest.y)) continue;
         this.portalCooldown = 1.0;
         this.rope.active = false;
         game.particles.spawnBurst(p.x, p.y, p.color, 18);
         this.x = dest.x;
         this.y = dest.y;
+        this._resolveOverlap(game.terrain);
         this.vy = Math.min(this.vy, -80);
         for (const seg of this.tail) {
           seg.x = this.x;
@@ -650,41 +761,72 @@ class RunningSheep {
     const t = game.terrain;
     this.vy += game.getGravity() * dt;
     this.vx = this.dir * 195;
+    if (this.portalCooldown > 0) this.portalCooldown = Math.max(0, this.portalCooldown - dt);
 
-    const nx = clamp(this.x + this.vx * dt, 22, WORLD_WIDTH - 22);
-    const ny = this.y + this.vy * dt;
+    const substeps = Math.max(1, Math.ceil((Math.hypot(this.vx, this.vy) * dt) / 5));
+    const sdt = dt / substeps;
 
-    // Bounce off world walls
-    if (nx <= 24 || nx >= WORLD_WIDTH - 24) {
-      this.dir *= -1;
-    }
+    for (let s = 0; s < substeps; s++) {
+      const nx = clamp(this.x + this.vx * sdt, 22, WORLD_WIDTH - 22);
+      const ny = this.y + this.vy * sdt;
 
-    // Climb slopes or reverse at steep walls
-    let moved = false;
-    for (let climb = 0; climb <= 18; climb++) {
-      if (!t.isSolid(nx, this.y - climb + 4) && !t.isSolid(nx, this.y - climb - 6)) {
-        this.x = nx;
-        if (this.grounded || this.vy >= 0) {
-          if (t.isSolid(nx, ny + 8)) {
-            this.y = this.y - climb;
+      // Bounce off world walls
+      if (nx <= 24 || nx >= WORLD_WIDTH - 24) {
+        this.dir *= -1;
+        this.vx = this.dir * 195;
+      }
+
+      // Ceiling collision bounce (cavern / fortress roofs)
+      if (this.vy < 0 && t.isSolid(this.x, ny - 8)) {
+        this.vy = Math.abs(this.vy) * 0.35;
+        game.audio.playBounce(0.35);
+      }
+
+      // Climb gentle slopes or reverse cleanly at steep walls / thin girders
+      let moved = false;
+      for (let climb = 0; climb <= 16; climb++) {
+        const testY = this.y - climb;
+        if (!t.isSolid(nx, testY + 4) && !t.isSolid(nx, testY - 6)) {
+          this.x = nx;
+          if (this.vy >= 0 && t.isSolid(nx, testY + 9)) {
+            this.y = testY;
+            this.vy = 0;
+            this.grounded = true;
+          } else if (t.isSolid(nx, ny + 8) && this.vy >= 0) {
+            this.y = Math.min(testY, ny);
             this.vy = 0;
             this.grounded = true;
           } else {
-            this.y = ny;
+            this.y = Math.max(22, ny);
             this.grounded = false;
           }
-        } else {
-          this.y = ny;
+          moved = true;
+          break;
         }
-        moved = true;
+      }
+
+      if (!moved) {
+        this.dir *= -1;
+        this.vx = this.dir * 195;
+        this.vy = Math.min(this.vy, -155);
+        game.audio.playBounce(0.5);
         break;
       }
-    }
 
-    if (!moved) {
-      this.dir *= -1;
-      this.vy = -170;
-      game.audio.playBounce(0.5);
+      // Portal warping for Running Sheep!
+      if ((this.portalCooldown || 0) <= 0 && game.portals && game.portals.length >= 2) {
+        for (const p of game.portals) {
+          if (!p.partner || t.isSolid(p.partner.x, p.partner.y)) continue;
+          if (Math.hypot(this.x - p.x, this.y - p.y) < p.radius + 6) {
+            this.x = p.partner.x;
+            this.y = p.partner.y;
+            this.portalCooldown = 0.9;
+            game.audio.playPortal();
+            game.particles.spawnBurst(p.partner.x, p.partner.y, p.partner.color, 14);
+            break;
+          }
+        }
+      }
     }
 
     // Cute signature sheep hop while running!
@@ -851,6 +993,11 @@ class Projectile {
         this.detonate(game);
         return;
       }
+    }
+
+    if (this.age > 11.0) {
+      this.alive = false;
+      return;
     }
 
     const speed = Math.hypot(this.vx, this.vy);
@@ -1045,18 +1192,47 @@ class BioMine {
     if (!this.alive) return;
     this.pulse += dt * (this.triggered ? 18 : 4);
 
-    if (!game.terrain.isSolid(this.x, this.y + 7)) {
+    const onGround = game.terrain.isSolid(this.x, this.y + 7);
+    const speed = Math.hypot(this.vx, this.vy);
+    if (!onGround || speed > 28 || this.vy < -5) {
       this.vy += game.getGravity() * dt;
-      this.y += this.vy * dt;
-      this.x += this.vx * dt;
-      if (this.y >= game.waterLevel) {
-        this.alive = false;
-        game.particles.spawnWaterSplash(this.x, game.waterLevel, game.theme, 10);
-        return;
+      const moveSpd = Math.hypot(this.vx, this.vy);
+      const steps = Math.max(1, Math.ceil((moveSpd * dt) / 3));
+      const sdt = dt / steps;
+      for (let i = 0; i < steps; i++) {
+        const nx = clamp(this.x + this.vx * sdt, 16, WORLD_WIDTH - 16);
+        const ny = this.y + this.vy * sdt;
+        if (ny >= game.waterLevel) {
+          this.alive = false;
+          game.particles.spawnWaterSplash(nx, game.waterLevel, game.theme, 10);
+          return;
+        }
+        if (game.terrain.isSolid(nx, ny + 6)) {
+          const norm = game.terrain.getSurfaceNormal(nx, ny + 6);
+          const dot = this.vx * norm.x + this.vy * norm.y;
+          if (dot < 0) {
+            if (Math.abs(dot) > 40) {
+              game.audio.playBounce(clamp(Math.abs(dot) / 360, 0.2, 0.9));
+            }
+            this.vx -= 1.42 * dot * norm.x;
+            this.vy -= 1.42 * dot * norm.y;
+            this.vx *= 0.84;
+            this.vy *= 0.84;
+          }
+          this.x = clamp(nx + norm.x * 2.0, 16, WORLD_WIDTH - 16);
+          this.y = ny + norm.y * 2.0;
+          if (norm.y < -0.55 && Math.hypot(this.vx, this.vy) < 34) {
+            this.vy = 0;
+            this.vx *= 0.65;
+          }
+          break;
+        }
+        this.x = nx;
+        this.y = ny;
       }
     } else {
       this.vy = 0;
-      this.vx *= 0.8;
+      this.vx *= 0.72;
     }
 
     if (!this.armed) {
@@ -1068,7 +1244,10 @@ class BioMine {
     if (!this.triggered) {
       for (const n of game.neurons) {
         if (!n.alive || n.dying) continue;
-        if (Math.hypot(n.x - this.x, n.y - this.y) < 46) {
+        if (
+          Math.hypot(n.x - this.x, n.y - this.y) < 42 &&
+          !game.terrain.raycast(this.x, this.y, n.x, n.y, 4).hit
+        ) {
           this.triggered = true;
           game.audio.playTick(true);
           break;
@@ -1111,15 +1290,30 @@ class NeuroCrate {
     if (!game.terrain.isSolid(this.x, this.y + 12)) {
       if (this.parachuting) {
         this.vy = 62;
-        this.x = clamp(this.x + game.wind * 0.14 * dt, 60, WORLD_WIDTH - 60);
+        const driftX = clamp(this.x + game.wind * 0.14 * dt, 60, WORLD_WIDTH - 60);
+        const leadX = driftX + Math.sign(game.wind) * 10;
+        if (
+          !game.terrain.isSolid(driftX, this.y) &&
+          !game.terrain.isSolid(leadX, this.y) &&
+          !game.terrain.isSolid(driftX, this.y - 8) &&
+          !game.terrain.isSolid(driftX, this.y + 10)
+        ) {
+          this.x = driftX;
+        }
       } else {
         this.vy += game.getGravity() * dt;
       }
-      this.y += this.vy * dt;
-      if (this.y >= game.waterLevel) {
+      const nextY = this.y + this.vy * dt;
+      if (nextY >= game.waterLevel) {
         this.alive = false;
         game.particles.spawnWaterSplash(this.x, game.waterLevel, game.theme, 10);
         return;
+      }
+      if (game.terrain.isSolid(this.x, nextY + 12) || game.terrain.isSolid(this.x, nextY)) {
+        this.parachuting = false;
+        this.vy = 0;
+      } else {
+        this.y = nextY;
       }
     } else {
       this.parachuting = false;

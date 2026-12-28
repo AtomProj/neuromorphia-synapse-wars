@@ -70,16 +70,19 @@ class BotAI {
       this.walkTime -= dt;
       if (this.walkDir < 0) input.left = true;
       if (this.walkDir > 0) input.right = true;
-      // Avoid walking off into water
-      const probeX = neuron.x + this.walkDir * 22;
+      // Avoid walking off steep drops/water or into armed mines
+      const probeX = neuron.x + this.walkDir * 16;
       let groundAhead = false;
-      for (let py = neuron.y; py < Math.min(game.waterLevel - 10, neuron.y + 85); py += 6) {
+      for (let py = neuron.y - 4; py < Math.min(game.waterLevel - 10, neuron.y + 68); py += 6) {
         if (game.terrain.isSolid(probeX, py)) {
           groundAhead = true;
           break;
         }
       }
-      if (!groundAhead || this.walkTime <= 0) {
+      const nearMine = (game.mines || []).some(
+        (m) => m.alive && Math.hypot(m.x - probeX, m.y - neuron.y) < 58
+      );
+      if (!groundAhead || nearMine || this.walkTime <= 0) {
         // Recompute exact aim from new position!
         this.plan = this._computePlan(neuron, game, diff, true) || this.plan;
         game.selectWeapon(this.plan.weaponId, true);
@@ -91,6 +94,10 @@ class BotAI {
     }
 
     if (this.state === 'aiming') {
+      if (game.phase !== 'aiming') {
+        this.state = 'done';
+        return input;
+      }
       if (this.plan.weaponId === 'airstrike') {
         this.timer -= dt;
         if (this.timer <= 0) {
@@ -121,10 +128,9 @@ class BotAI {
         } else {
           game.fireCurrentWeapon(1.0);
           // If shotgun still has 2nd shot remaining, re-aim briefly!
-          if (w.id === 'shotgun' && game.shotsLeftThisTurn > 0) {
+          if (w.id === 'shotgun' && game.shotsLeftThisTurn > 0 && game.phase === 'aiming') {
             this.state = 'aiming';
             this.timer = 0.45;
-            // Slightly re-target in case enemy got knocked back!
             const updated = this._computePlan(neuron, game, diff, true, 'shotgun');
             if (updated) this.plan = updated;
           } else {
@@ -146,6 +152,10 @@ class BotAI {
     }
 
     return input;
+  }
+
+  _botRand(min, max) {
+    return min + Math.random() * (max - min);
   }
 
   _computePlan(neuron, game, diff, skipWalk = false, forceWeapon = null) {
@@ -173,7 +183,7 @@ class BotAI {
       }
       if (walkTime === 0 && Math.random() < 0.45) {
         walkDir = Math.random() < 0.5 ? -1 : 1;
-        walkTime = randRange(0.25, 0.75);
+        walkTime = this._botRand(0.25, 0.75);
       }
     }
 
@@ -201,7 +211,7 @@ class BotAI {
           const ray = game.terrain.raycast(neuron.x, neuron.y - 4, t.x, t.y - 4, 3);
           if (!ray.hit) {
             const baseAng = Math.atan2(t.y - neuron.y, t.x - neuron.x);
-            const jitter = randRange(-diff.angleJitter * 0.65, diff.angleJitter * 0.65);
+            const jitter = this._botRand(-diff.angleJitter * 0.65, diff.angleJitter * 0.65);
             if (forceWeapon === 'shotgun' || entry.dist < 240 || t.hp <= 48 || t.y > game.waterLevel - 150) {
               return {
                 weaponId: 'shotgun',
@@ -228,7 +238,7 @@ class BotAI {
       if (!skyRay.hit && directRay.hit) {
         return {
           weaponId: 'airstrike',
-          targetX: bestTarget.x + randRange(-25, 25) - game.wind * 0.35,
+          targetX: bestTarget.x + this._botRand(-25, 25) - game.wind * 0.35,
           targetY: bestTarget.y,
           walkDir: 0,
           walkTime: 0,
@@ -236,7 +246,7 @@ class BotAI {
       }
     }
 
-    // 3. Ballistic Solver across candidate weapons (Bazooka, Grenade, Cluster, Supernova)
+    // 3. Ballistic Solver across candidate weapons (Bazooka, Grenade, Cluster, Banana, Supernova)
     const candidateWeapons = ['bazooka', 'grenade'];
     if ((team.ammo.cluster || 0) > 0 && Math.random() < diff.useSpecials) {
       candidateWeapons.push('cluster');
@@ -254,7 +264,7 @@ class BotAI {
       y: s.target.y,
       weight: 1.0,
     }));
-    if (diff.useNodes && game.settings.synapseFeatures) {
+    if (diff.useNodes && game._activeSetting('synapseFeatures')) {
       for (const node of game.synapseNodes) {
         if (!node.active) continue;
         for (const e of enemies) {
@@ -274,7 +284,6 @@ class BotAI {
       for (const pt of aimPoints) {
         const dx = pt.x - neuron.x;
         const dir = dx >= 0 ? 1 : -1;
-        // Try a sweep of angles and powers
         const angleCount = Math.max(7, Math.floor(diff.simSteps / 3));
         for (let ai = 0; ai < angleCount; ai++) {
           const elev = lerp(-1.38, 0.18, ai / (angleCount - 1));
@@ -282,11 +291,9 @@ class BotAI {
           for (const power of [0.32, 0.52, 0.72, 0.9, 1.0]) {
             const sim = this._simulateShot(neuron, weapon, angle, power, game);
             if (!sim) continue;
-            // Avoid blowing ourselves up!
             const selfDist = Math.hypot(sim.x - neuron.x, sim.y - neuron.y);
             if (selfDist < weapon.blastRadius + 24) continue;
 
-            // Score splash damage to enemies vs friendly fire
             let score = 0;
             for (const n of game.neurons) {
               if (!n.alive || n.dying) continue;
@@ -302,7 +309,6 @@ class BotAI {
               }
             }
 
-            // Proximity tiebreaker toward target point
             const distToPt = Math.hypot(sim.x - pt.x, sim.y - pt.y);
             score += Math.max(0, 60 - distToPt * 0.25) * pt.weight;
 
@@ -323,17 +329,32 @@ class BotAI {
     }
 
     if (bestShot) {
-      bestShot.angle += randRange(-diff.angleJitter, diff.angleJitter);
-      bestShot.power = clamp(bestShot.power + randRange(-diff.powerJitter, diff.powerJitter), 0.18, 1.0);
+      bestShot.angle += this._botRand(-diff.angleJitter, diff.angleJitter);
+      bestShot.power = clamp(bestShot.power + this._botRand(-diff.powerJitter, diff.powerJitter), 0.18, 1.0);
       return bestShot;
     }
 
-    // Fallback high-arc shot toward closest enemy
+    // Fallback shot: pick first angle with >= 36px clearance so bots inside caves/fortresses don't blow themselves up
     const fallbackDir = bestTarget.x >= neuron.x ? 1 : -1;
+    let fallbackAngle = fallbackDir === 1 ? -0.55 : Math.PI + 0.55;
+    for (const elev of [-0.5, -0.85, -0.25, -1.2, 0.0]) {
+      const ang = fallbackDir === 1 ? elev : Math.PI - elev;
+      const ray = game.terrain.raycast(
+        neuron.x + Math.cos(ang) * 16,
+        neuron.y + Math.sin(ang) * 16,
+        neuron.x + Math.cos(ang) * 52,
+        neuron.y + Math.sin(ang) * 52,
+        3
+      );
+      if (!ray.hit) {
+        fallbackAngle = ang;
+        break;
+      }
+    }
     return {
       weaponId: 'bazooka',
-      angle: fallbackDir === 1 ? -0.85 : Math.PI + 0.85,
-      power: 0.65,
+      angle: fallbackAngle,
+      power: 0.62,
       walkDir,
       walkTime,
     };
