@@ -303,6 +303,7 @@ select {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 8px 12px;
+  contain: layout style paint;
 }
 
 .hud-turn-box {
@@ -676,6 +677,7 @@ select {
   left: 14px;
   width: min(490px, calc(100vw - 28px));
   max-height: 54vh;
+  overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   background: var(--surface-elev);
@@ -684,6 +686,7 @@ select {
   border-radius: 18px;
   padding: 14px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  contain: layout style paint;
 }
 
 .arsenal-head {
@@ -701,7 +704,7 @@ select {
 
 .arsenal-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 7px;
 }
 
@@ -709,6 +712,7 @@ select {
   display: flex;
   align-items: center;
   gap: 9px;
+  min-width: 0;
   padding: 9px 11px;
   border-radius: 11px;
   border: 1px solid var(--border);
@@ -727,13 +731,38 @@ select {
   background: rgba(56, 217, 192, 0.16);
 }
 
+.weapon-card.crate-legend {
+  border-color: rgba(245, 158, 11, 0.48);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(254, 240, 138, 0.04));
+}
+
+.weapon-card.crate-legend .w-tag {
+  color: #fbbf24;
+  font-weight: 700;
+}
+
+.weapon-card.crate-legend .w-ammo {
+  color: #fef08a;
+  font-weight: 700;
+}
+
+.weapon-card.crate-legend.selected {
+  border-color: #fef08a;
+  background: rgba(245, 158, 11, 0.28);
+}
+
 .weapon-card:disabled {
   opacity: 0.36;
   cursor: not-allowed;
 }
 
+.weapon-card.crate-locked:disabled {
+  opacity: 0.52;
+}
+
 .w-icon {
   font-size: 1.25rem;
+  flex-shrink: 0;
 }
 
 .w-meta {
@@ -741,18 +770,23 @@ select {
   justify-content: space-between;
   align-items: center;
   width: 100%;
+  min-width: 0;
   gap: 6px;
 }
 
 .w-name {
   font-weight: 700;
   font-size: 0.83rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .w-ammo {
   font-family: var(--font-mono);
   font-size: 0.76rem;
   color: var(--text-muted);
+  flex-shrink: 0;
 }
 
 .arsenal-desc {
@@ -873,6 +907,7 @@ select {
 
 .train-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
   padding-top: 4px;
   border-top: 1px solid var(--border);
@@ -881,7 +916,7 @@ select {
 .train-actions .btn {
   white-space: nowrap;
   padding: 6px 8px;
-  font-size: 0.76rem;
+  font-size: 0.75rem;
 }
 
 /* ==================== BULLETPROOF FIXED OVERLAY MODALS (DESKTOP + PHONE) ==================== */
@@ -913,6 +948,7 @@ select {
   background: var(--surface-solid);
   color: var(--text);
   box-shadow: 0 28px 70px rgba(0, 0, 0, 0.62);
+  contain: layout style paint;
 }
 
 .modal-card-sm {
@@ -1374,16 +1410,24 @@ kbd {
   background: rgba(56, 189, 248, 0.28);
 }
 
-.btn-crate-drop {
-  border-color: rgba(254, 240, 138, 0.45);
-  color: #fef08a;
+.btn-chute-cut {
+  border-color: var(--border);
+  color: var(--text-muted);
   font-weight: 700;
   white-space: nowrap;
 }
 
-.btn-crate-drop:hover:not(:disabled) {
-  background: rgba(254, 240, 138, 0.16);
+.btn-chute-cut.chute-ready {
   border-color: rgba(254, 240, 138, 0.72);
+  color: #fef08a;
+  background: rgba(245, 158, 11, 0.22);
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.32);
+  animation: pulseTimer 0.72s ease-in-out infinite alternate;
+}
+
+.btn-chute-cut.chute-ready:hover:not(:disabled) {
+  background: rgba(245, 158, 11, 0.34);
+  border-color: #fef08a;
 }
 
 .pill-group-maps {
@@ -1394,7 +1438,7 @@ kbd {
   .pill-group-maps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .btn-crate-drop {
+  .btn-chute-cut {
     padding: 6px 8px;
     font-size: 0.76rem;
   }
@@ -1771,7 +1815,7 @@ kbd {
       <!-- Team HP / Training Panel & Top Buttons -->
       <div class="hud-right-col">
         <div class="hud-top-actions">
-          <button id="btn-drop-crate" type="button" class="btn btn-compact hud-glass btn-crate-drop" title="Сбросить капсулу на парашюте (K)">📦 Дроп</button>
+          <button id="btn-cut-chute" type="button" class="btn btn-compact hud-glass btn-chute-cut" title="Сбросить парашют у падающей посылки (K или тап по посылке)">✂️ Парашют</button>
           <button id="btn-center-cam" type="button" class="btn btn-compact hud-glass" title="Вернуть камеру к нейрону (C)">🎯</button>
           <button id="btn-hud-help" type="button" class="btn btn-compact hud-glass" title="Управление">?</button>
           <button id="btn-hud-settings" type="button" class="btn btn-compact hud-glass" title="Настройки">⚙</button>
@@ -1799,6 +1843,7 @@ kbd {
             <div class="train-actions">
               <button id="btn-train-reset" type="button" class="btn btn-compact">🔄 Сброс</button>
               <button id="btn-train-wind" type="button" class="btn btn-compact">💨 Ветер</button>
+              <button id="btn-train-crate" type="button" class="btn btn-compact" title="Сбросить тренировочную посылку">📦 Посылка</button>
               <button id="btn-train-battle" type="button" class="btn btn-primary btn-compact" style="flex:1">⚔ В бой</button>
             </div>
           </div>
@@ -2150,7 +2195,8 @@ kbd {
           <div class="key-row"><span>Арсенал / Таймер</span><kbd>Tab (B)</kbd> / <kbd>1–5</kbd></div>
           <div class="key-row"><span>Овердрайв (+35%)</span><kbd>F</kbd></div>
           <div class="key-row"><span>Вернуться к нейрону</span><kbd>C</kbd> или <kbd>🎯</kbd></div>
-          <div class="key-row"><span>Сбросить капсулу (парашют)</span><kbd>K</kbd> или <kbd>📦</kbd></div>
+          <div class="key-row"><span>Сбросить парашют посылки</span><kbd>K</kbd> / <kbd>✂️</kbd> / <kbd>Тап</kbd></div>
+          <div class="key-row"><span>Пропуск хода (Skip Go)</span><kbd>X</kbd></div>
         </div>
         <div class="hint-banner">
           <strong>🌀 Совет про Порталы A⇄B:</strong> траектория прицела показывает выход снаряда из второго портала! Выстрел через портал даёт +20% к урону и пробивает врагов за любыми укрытиями.
@@ -2943,6 +2989,94 @@ const WEAPONS = [
     color: '#67e8f9',
     desc: 'Тапните в любую свободную точку на карте — нейрон мгновенно перенесётся туда.',
   },
+  // ---- CRATE-ONLY LEGENDARY UNIQUE WEAPONS (Only dropped in Neuro-Crates!) ----
+  {
+    id: 'donkey',
+    name: 'Титановый Монолит',
+    short: 'Монолит',
+    tag: '★ Посылка · Бетонный Осёл',
+    icon: '🗿',
+    category: 'donkey',
+    crateOnly: true,
+    chargeable: false,
+    windAffected: false,
+    ammo: 0,
+    damage: 64,
+    blastRadius: 68,
+    knockback: 620,
+    retreatSec: 1.5,
+    color: '#f59e0b',
+    desc: 'УНИКАЛЬНОЕ ИЗ ПОСЫЛКИ! Тапните точку на карте — тяжёлый монолит с неба до 5 раз пробьёт кору насквозь до ликвора!',
+  },
+  {
+    id: 'armageddon',
+    name: 'Нейро-Армагеддон',
+    short: 'Армагеддон',
+    tag: '★ Посылка · Шторм метеоров',
+    icon: '☄️',
+    category: 'armageddon',
+    crateOnly: true,
+    chargeable: false,
+    windAffected: true,
+    ammo: 0,
+    damage: 44,
+    blastRadius: 52,
+    strikeCount: 14,
+    knockback: 520,
+    retreatSec: 1.5,
+    color: '#f97316',
+    desc: 'УНИКАЛЬНОЕ ИЗ ПОСЫЛКИ! Обрушивает метеоритный дождь из 14 плазменных зарядов по всей арене!',
+  },
+  {
+    id: 'mad_herd',
+    name: 'Рой Импульсов',
+    short: 'Рой ×3',
+    tag: '★ Посылка · Бешеное стадо',
+    icon: '🐃',
+    category: 'mad_herd',
+    crateOnly: true,
+    chargeable: false,
+    windAffected: false,
+    ammo: 0,
+    damage: 46,
+    blastRadius: 56,
+    knockback: 500,
+    retreatSec: 2.5,
+    color: '#38f2d8',
+    desc: 'УНИКАЛЬНОЕ ИЗ ПОСЫЛКИ! Выпускает 3 стремительных электро-импульса подряд — сметают всё на холмах!',
+  },
+  {
+    id: 'vampire_ray',
+    name: 'Нейро-Вампир',
+    short: 'Вампир',
+    tag: '★ Посылка · Похищение HP',
+    icon: '🧛',
+    category: 'vampire',
+    crateOnly: true,
+    chargeable: false,
+    windAffected: false,
+    ammo: 0,
+    damage: 58,
+    blastRadius: 30,
+    knockback: 420,
+    retreatSec: 2.5,
+    color: '#ec4899',
+    desc: 'УНИКАЛЬНОЕ ИЗ ПОСЫЛКИ! Пробивной луч синаптического вампиризма: наносит 58 урона и лечит вас на 65% от урона!',
+  },
+  {
+    id: 'skip',
+    name: 'Пропуск хода',
+    short: 'Пропуск',
+    tag: 'Клавиша X',
+    icon: '⏭️',
+    category: 'skip',
+    chargeable: false,
+    windAffected: false,
+    ammo: Infinity,
+    retreatSec: 0,
+    color: '#94a3b8',
+    desc: 'Завершить ход без выстрела (как Skip Go в Worms), сохранив позицию и боезапас.',
+  },
 ];
 
 const WEAPON_BY_ID = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
@@ -3509,6 +3643,81 @@ class SoundEngine {
     osc.stop(now + 0.1);
   }
 
+  playParachuteCut() {
+    if (this.volume <= 0.01) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(1120, now);
+    osc.frequency.exponentialRampToValueAtTime(240, now + 0.14);
+    g.gain.setValueAtTime(this.volume * 0.18, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.17);
+  }
+
+  playMonolithSlam() {
+    if (this.volume <= 0.01) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(28, now + 0.36);
+    g.gain.setValueAtTime(this.volume * 0.36, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.4);
+  }
+
+  playVampireDrain() {
+    if (this.volume <= 0.01) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(880, now + 0.28);
+    g.gain.setValueAtTime(this.volume * 0.22, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.34);
+  }
+
+  playLegendaryPickup() {
+    if (this.volume <= 0.01) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    notes.forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      const t = now + idx * 0.06;
+      osc.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(this.volume * 0.16, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.26);
+    });
+  }
+
   playVictory() {
     if (this.volume <= 0.01) return;
     const ctx = this.ensureContext();
@@ -3534,7 +3743,7 @@ class SoundEngine {
 
 // ---- terrain.js ----
 // ============================================================================
-// NEUROMORPHIA: SYNAPSE WARS — 8 Cortical Maps, 3D Relief Textures & Helpers
+// NEUROMORPHIA: SYNAPSE WARS — 8 Cortical Maps, Fast Organic 3D Textures & Minimap Cache
 // ============================================================================
 
 class CorticalTerrain {
@@ -3546,9 +3755,94 @@ class CorticalTerrain {
     this.canvas.width = width;
     this.canvas.height = height;
     this.ctx = this.canvas.getContext('2d', { willReadFrequently: false });
+
+    // Cached 176x88 minimap terrain snapshot (avoids 2000x1000 downscaling every frame!)
+    this.minimapCanvas = document.createElement('canvas');
+    this.minimapCanvas.width = 176;
+    this.minimapCanvas.height = 88;
+    this.minimapCtx = this.minimapCanvas.getContext('2d');
+
     this.mapType = 'cortex';
     this.isCavern = false;
     this.seed = 1337;
+
+    // Reusable 256x256 organic noise & ridge lookup tables (built lazily in ~2ms)
+    this._noiseFbm = null;
+    this._noiseRidge = null;
+    this._noiseCell = null;
+    this._distMap = new Uint16Array(width * height);
+    this._ensureNoiseTables();
+  }
+
+  _ensureNoiseTables() {
+    if (this._noiseFbm) return;
+    const S = 256;
+    const grid = new Float32Array(S * S);
+    const rng = createRng(90210);
+    for (let i = 0; i < S * S; i++) grid[i] = rng();
+
+    const sample = (fx, fy) => {
+      const x0 = Math.floor(fx) & 255;
+      const y0 = Math.floor(fy) & 255;
+      const x1 = (x0 + 1) & 255;
+      const y1 = (y0 + 1) & 255;
+      const sx = fx - Math.floor(fx);
+      const sy = fy - Math.floor(fy);
+      const u = sx * sx * (3 - 2 * sx);
+      const v = sy * sy * (3 - 2 * sy);
+      const a = grid[(y0 << 8) | x0];
+      const b = grid[(y0 << 8) | x1];
+      const c = grid[(y1 << 8) | x0];
+      const d = grid[(y1 << 8) | x1];
+      return a + (b - a) * u + (c - a + (a - b - c + d) * u) * v;
+    };
+
+    const fbm = new Float32Array(S * S);
+    const ridge = new Float32Array(S * S);
+    const cell = new Float32Array(S * S);
+
+    for (let y = 0; y < S; y++) {
+      const row = y << 8;
+      for (let x = 0; x < S; x++) {
+        // Multi-octave tileable fBm (powers of 2 freqs tile seamlessly at 256!)
+        const n1 = sample(x * 0.03125, y * 0.03125); // 8 periods
+        const n2 = sample(x * 0.0625, y * 0.0625);   // 16 periods
+        const n3 = sample(x * 0.125, y * 0.125);     // 32 periods
+        const n4 = sample(x * 0.25, y * 0.25);       // 64 periods
+        const val = n1 * 0.46 + n2 * 0.28 + n3 * 0.16 + n4 * 0.10;
+        fbm[row | x] = val * 2 - 1; // [-1, 1]
+
+        // Domain-warped organic ridge/gyri folds
+        const wx = x + (n1 - 0.5) * 44;
+        const wy = y + (n2 - 0.5) * 44;
+        const rw = sample(wx * 0.0625, wy * 0.0625);
+        ridge[row | x] = 1 - Math.abs(rw * 2 - 1) * 2; // [-1, 1] crisp ridge creases
+
+        // Fine histological cellular stipple
+        const c1 = sample(x * 0.1875, y * 0.1875);
+        const c2 = sample(x * 0.375, y * 0.375);
+        cell[row | x] = (c1 * 0.6 + c2 * 0.4) * 2 - 1;
+      }
+    }
+    this._noiseFbm = fbm;
+    this._noiseRidge = ridge;
+    this._noiseCell = cell;
+  }
+
+  refreshMinimap() {
+    if (!this.minimapCtx) return;
+    this.minimapCtx.clearRect(0, 0, this.minimapCanvas.width, this.minimapCanvas.height);
+    this.minimapCtx.drawImage(
+      this.canvas,
+      0,
+      0,
+      this.width,
+      this.height,
+      0,
+      0,
+      this.minimapCanvas.width,
+      this.minimapCanvas.height
+    );
   }
 
   _hash(n) {
@@ -3686,14 +3980,12 @@ class CorticalTerrain {
         this._fillOrganicEllipse(isl.cx, isl.cy, isl.rx, isl.ry);
       }
     } else if (mapType === 'canyon') {
-      // Steep terraced left & right cliffs flanking a deep central abyss
       const leftEdge = 700 + Math.floor((r() - 0.5) * 40);
       const rightEdge = 1300 + Math.floor((r() - 0.5) * 40);
       for (let x = 70; x < W - 70; x++) {
         let topY = -1;
         if (x <= leftEdge) {
           const t = (x - 70) / (leftEdge - 70);
-          // Stepped terraces descending toward the abyss
           const step = t < 0.34 ? 0 : t < 0.66 ? 130 : 265;
           const ramp = Math.pow(t, 4) * 140;
           topY = 300 + step + ramp + (this._fbm1D(x * 0.009, 3) - 0.5) * 48;
@@ -3710,40 +4002,34 @@ class CorticalTerrain {
           }
         }
       }
-      // Narrow upper axon bridge + central floating synaptic islet
       this._drawBridgeMask(leftEdge - 90, rightEdge + 90, 395 + (r() - 0.5) * 35, 36, 46);
       this._fillOrganicEllipse(1000, 610 + (r() - 0.5) * 25, 145, 52);
-      // Small side alcoves for tactical cover
       this._carveEllipseMask(310, 560, 72, 42, 0);
       this._carveEllipseMask(1690, 560, 72, 42, 0);
     } else if (mapType === 'hippocampus') {
-      // Sweeping spiral cortical shell wrapping around interior staggered ledges
+      // Sweeping spiral cortical shell using fast disk stamps (~20x faster than before!)
       const cx = W * 0.5;
       const cy = 535;
-      for (let aDeg = -20; aDeg <= 212; aDeg += 0.45) {
+      for (let aDeg = -20; aDeg <= 212; aDeg += 2.2) {
         const a = (aDeg * Math.PI) / 180;
         const radX = 760 - (aDeg / 230) * 120;
         const radY = 365 - (aDeg / 230) * 45;
         const px = cx + Math.cos(a) * radX;
         const py = cy + Math.sin(a) * radY * 0.92;
         const thick = 48 + Math.sin(a * 4 + this.seed) * 10;
-        this._carveEllipseMask(px, py, thick, thick * 0.85, 1);
+        this._stampDiskMask(px, py, thick, thick * 0.85, 1);
       }
-      // Sweeping upper overhang arc on left side (leaves open sky corridor on right for Air Strikes!)
-      for (let aDeg = 185; aDeg <= 300; aDeg += 0.65) {
+      for (let aDeg = 185; aDeg <= 300; aDeg += 2.5) {
         const a = (aDeg * Math.PI) / 180;
         const px = cx - 40 + Math.cos(a) * 620;
         const py = cy + Math.sin(a) * 320;
-        this._carveEllipseMask(px, py, 44, 34, 1);
+        this._stampDiskMask(px, py, 44, 34, 1);
       }
-      // 3 staggered curved interior ledges
       this._fillOrganicEllipse(560, 560 + (r() - 0.5) * 30, 165, 42);
       this._fillOrganicEllipse(1020, 445 + (r() - 0.5) * 30, 185, 44);
       this._fillOrganicEllipse(1430, 595 + (r() - 0.5) * 30, 175, 44);
-      // Solid lower spiral floor anchor on right side
       this._fillOrganicEllipse(1000, 775, 290, 95);
     } else if (mapType === 'towers') {
-      // 6 tall branching neural columns topped with wide cortical platforms
       const count = 5 + Math.floor(r() * 2);
       const spacing = (W - 380) / (count - 1);
       const cols = [];
@@ -3759,10 +4045,8 @@ class CorticalTerrain {
             if (x > 35 && x < W - 35) this.mask[y * W + x] = 1;
           }
         }
-        // Wide mushroom-like cortical cap platform on each spire
         this._fillOrganicEllipse(tx, topY + 22, 102 + r() * 24, 34);
       }
-      // Slender bridges linking outer tower pairs
       if (cols.length >= 2) {
         this._drawBridgeMask(cols[0].x, cols[1].x, Math.max(cols[0].topY, cols[1].topY) + 95, 24, 36);
         this._drawBridgeMask(
@@ -3774,9 +4058,7 @@ class CorticalTerrain {
         );
       }
     } else if (mapType === 'fortress') {
-      // Twin multi-story cortical citadels with embrasures and a central island
       const buildCitadel = (cx, facingRight) => {
-        // Foundation mass
         for (let y = 300; y < H - 35; y++) {
           const taper = (y - 300) / (H - 300);
           const hw = 245 + taper * 45 + Math.sin(y * 0.04) * 8;
@@ -3784,36 +4066,74 @@ class CorticalTerrain {
             if (x > 35 && x < W - 35) this.mask[y * W + x] = 1;
           }
         }
-        // Crenellated upper battlements
         for (let b = -2; b <= 2; b++) {
           const bx = cx + b * 86;
           this._fillOrganicEllipse(bx, 286, 26, 28);
         }
-        // Arched upper courtyard dip
         this._carveEllipseMask(cx, 300, 120, 32, 0);
-        // Hollowed interior upper & lower chambers
         this._carveEllipseMask(cx, 465, 165, 68, 0);
         this._carveEllipseMask(cx, 665, 155, 64, 0);
-        // Floor slab notch between stories
         const dir = facingRight ? 1 : -1;
-        this._carveEllipseMask(cx + dir * 210, 468, 88, 38, 0); // upper embrasure
-        this._carveEllipseMask(cx + dir * 215, 668, 92, 40, 0); // lower embrasure
-        // Rear escape hatch
+        this._carveEllipseMask(cx + dir * 210, 468, 88, 38, 0);
+        this._carveEllipseMask(cx + dir * 215, 668, 92, 40, 0);
         this._carveEllipseMask(cx - dir * 210, 470, 56, 30, 0);
-        // Interior drop shaft connecting roof to upper chamber
         this._carveEllipseMask(cx - dir * 45, 365, 42, 46, 0);
       };
       buildCitadel(385, true);
       buildCitadel(1615, false);
 
-      // Central neutral cortical island/spire + flanking axon walkways
       this._fillOrganicEllipse(1000, 560, 165, 95);
       this._fillOrganicEllipse(1000, 745, 195, 115);
       this._drawBridgeMask(610, 860, 610, 18, 36);
       this._drawBridgeMask(1140, 1390, 610, 18, 36);
     }
 
+    // Smooth single-pixel spikes/potholes so walking never snags on 1px artifacts
+    this._smoothMaskArtifacts();
     this.renderVisual(theme, r);
+  }
+
+  _smoothMaskArtifacts() {
+    const W = this.width;
+    const H = this.height;
+    const m = this.mask;
+    // Remove isolated 1-2px jagged spikes protruding into air (fast single pass)
+    for (let y = 2; y < H - 2; y++) {
+      const row = y * W;
+      for (let x = 2; x < W - 2; x++) {
+        const idx = row + x;
+        if (m[idx] === 1) {
+          const n = m[idx - 1] + m[idx + 1] + m[idx - W] + m[idx + W];
+          if (n <= 1) m[idx] = 0;
+        }
+      }
+    }
+  }
+
+  _stampDiskMask(cx, cy, rx, ry, fillVal) {
+    const W = this.width;
+    const H = this.height;
+    const x0 = clamp(Math.floor(cx - rx - 4), 1, W - 2);
+    const x1 = clamp(Math.ceil(cx + rx + 4), 1, W - 2);
+    const y0 = clamp(Math.floor(cy - ry - 4), 1, H - 2);
+    const y1 = clamp(Math.ceil(cy + ry + 4), 1, H - 2);
+    const invRx = 1 / rx;
+    const invRy = 1 / ry;
+    const fbm = this._noiseFbm;
+    const sOff = (Math.floor(this.seed) & 255);
+    for (let y = y0; y <= y1; y++) {
+      const dy = (y - cy) * invRy;
+      const dy2 = dy * dy;
+      const row = y * W;
+      const ny = ((y >> 1) + sOff) & 255;
+      for (let x = x0; x <= x1; x++) {
+        const dx = (x - cx) * invRx;
+        const jit = fbm[(ny << 8) | (((x >> 1) + sOff) & 255)] * 0.14;
+        if (dx * dx + dy2 + jit < 1.0) {
+          this.mask[row + x] = fillVal;
+        }
+      }
+    }
   }
 
   _drawBridgeMask(x1, x2, yMid, sag, thickness) {
@@ -3837,16 +4157,24 @@ class CorticalTerrain {
   _fillOrganicEllipse(cx, cy, rx, ry) {
     const W = this.width;
     const H = this.height;
-    for (let y = Math.floor(cy - ry - 32); y <= Math.ceil(cy + ry + 32); y++) {
-      if (y < 60 || y >= H - 35) continue;
-      for (let x = Math.floor(cx - rx - 32); x <= Math.ceil(cx + rx + 32); x++) {
-        if (x < 32 || x >= W - 32) continue;
-        const dx = (x - cx) / rx;
-        const dy = (y - cy) / ry;
-        const d = dx * dx + dy * dy;
-        const n = (this._fbm1D(x * 0.008 + y * 0.004, 3) - 0.5) * 0.32;
-        const topMod = dy < 0 ? dy * 0.24 : 0;
-        if (d + n + topMod < 1.0) this.mask[y * W + x] = 1;
+    const invRx = 1 / rx;
+    const invRy = 1 / ry;
+    const fbm = this._noiseFbm;
+    const sOff = Math.floor(this.seed) & 255;
+    const y0 = Math.max(60, Math.floor(cy - ry - 32));
+    const y1 = Math.min(H - 36, Math.ceil(cy + ry + 32));
+    const x0 = Math.max(32, Math.floor(cx - rx - 32));
+    const x1 = Math.min(W - 33, Math.ceil(cx + rx + 32));
+    for (let y = y0; y <= y1; y++) {
+      const dy = (y - cy) * invRy;
+      const dy2 = dy * dy;
+      const topMod = dy < 0 ? dy * 0.24 : 0;
+      const row = y * W;
+      const ny = ((y >> 1) + sOff) & 255;
+      for (let x = x0; x <= x1; x++) {
+        const dx = (x - cx) * invRx;
+        const n = fbm[(ny << 8) | (((x >> 1) + sOff) & 255)] * 0.19;
+        if (dx * dx + dy2 + n + topMod < 1.0) this.mask[row + x] = 1;
       }
     }
   }
@@ -3858,13 +4186,20 @@ class CorticalTerrain {
     const x1 = clamp(Math.ceil(cx + rx + 15), 1, W - 2);
     const y0 = clamp(Math.floor(cy - ry - 15), 1, H - 2);
     const y1 = clamp(Math.ceil(cy + ry + 15), 1, H - 2);
+    const invRx = 1 / rx;
+    const invRy = 1 / ry;
+    const fbm = this._noiseFbm;
+    const sOff = Math.floor(this.seed) & 255;
     for (let y = y0; y <= y1; y++) {
+      const dy = (y - cy) * invRy;
+      const dy2 = dy * dy;
+      const row = y * W;
+      const ny = ((y >> 1) + sOff) & 255;
       for (let x = x0; x <= x1; x++) {
-        const dx = (x - cx) / rx;
-        const dy = (y - cy) / ry;
-        const jitter = (this._fbm1D(x * 0.015 + y * 0.01, 2) - 0.5) * 0.22;
-        if (dx * dx + dy * dy + jitter < 1.0) {
-          this.mask[y * W + x] = fillVal;
+        const dx = (x - cx) * invRx;
+        const jitter = fbm[(ny << 8) | (((x >> 1) + sOff) & 255)] * 0.14;
+        if (dx * dx + dy2 + jitter < 1.0) {
+          this.mask[row + x] = fillVal;
         }
       }
     }
@@ -3918,7 +4253,6 @@ class CorticalTerrain {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Glossy upper rim highlight
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
@@ -3926,7 +4260,6 @@ class CorticalTerrain {
     ctx.lineTo(halfL - 8, -halfT + 2.5);
     ctx.stroke();
 
-    // Ribbed myelin sheath rings along the bridge
     ctx.strokeStyle = 'rgba(236, 254, 255, 0.42)';
     ctx.lineWidth = 1.5;
     for (let rx = -halfL + 20; rx < halfL - 12; rx += 22) {
@@ -3936,6 +4269,7 @@ class CorticalTerrain {
       ctx.stroke();
     }
     ctx.restore();
+    this.refreshMinimap();
     return added;
   }
 
@@ -3948,6 +4282,12 @@ class CorticalTerrain {
 
     const img = ctx.createImageData(W, H);
     const data = img.data;
+    const mask = this.mask;
+    const fbm = this._noiseFbm;
+    const ridge = this._noiseRidge;
+    const cell = this._noiseCell;
+    const seedOffX = (Math.floor(this.seed * 3.1) & 255);
+    const seedOffY = (Math.floor(this.seed * 7.7) & 255);
 
     const hexToRgb = (hex) => {
       const h = hex.replace('#', '');
@@ -3965,18 +4305,26 @@ class CorticalTerrain {
     const cEdge = hexToRgb(theme.membraneEdge);
     const cGlow = hexToRgb(theme.membraneGlow);
 
-    // 2-pass Chamfer distance transform for organic depth & 3D directional lighting
-    const distMap = new Uint16Array(W * H);
+    const cOuterR = cOuter[0], cOuterG = cOuter[1], cOuterB = cOuter[2];
+    const cMidR = cMid[0], cMidG = cMid[1], cMidB = cMid[2];
+    const cDeepR = cDeep[0], cDeepG = cDeep[1], cDeepB = cDeep[2];
+    const cCoreR = cCore[0], cCoreG = cCore[1], cCoreB = cCore[2];
+    const cEdgeR = cEdge[0], cEdgeG = cEdge[1], cEdgeB = cEdge[2];
+    const cGlowR = cGlow[0], cGlowG = cGlow[1], cGlowB = cGlow[2];
+
+    // Fast 2-pass Chamfer distance transform (reused Uint16Array, zero GC!)
+    const distMap = this._distMap;
+    const total = W * H;
     const INF = 2500;
-    for (let i = 0; i < W * H; i++) distMap[i] = this.mask[i] ? INF : 0;
+    for (let i = 0; i < total; i++) distMap[i] = mask[i] ? INF : 0;
 
     for (let y = 1; y < H - 1; y++) {
       const row = y * W;
       const up = row - W;
       for (let x = 1; x < W - 1; x++) {
         const idx = row + x;
-        if (distMap[idx] === 0) continue;
         let d = distMap[idx];
+        if (d === 0) continue;
         const dUp = distMap[up + x] + 3;
         const dLeft = distMap[idx - 1] + 3;
         const dUL = distMap[up + x - 1] + 4;
@@ -3993,8 +4341,8 @@ class CorticalTerrain {
       const dn = row + W;
       for (let x = W - 2; x >= 1; x--) {
         const idx = row + x;
-        if (distMap[idx] === 0) continue;
         let d = distMap[idx];
+        if (d === 0) continue;
         const dDn = distMap[dn + x] + 3;
         const dRight = distMap[idx + 1] + 3;
         const dDL = distMap[dn + x - 1] + 4;
@@ -4009,94 +4357,125 @@ class CorticalTerrain {
 
     const topEdgePoints = [];
 
+    // Zero trig calls inside 2M-pixel loop: pure LUT organic fBm + ridge bump + 3D directional lighting!
     for (let y = 0; y < H; y++) {
       const row = y * W;
+      const nyLarge = ((y >> 1) + seedOffY) & 255;
+      const nyFine = (y + seedOffY) & 255;
+      const nyLargeRow = nyLarge << 8;
+      const nyFineRow = nyFine << 8;
+      const canUp1 = y > 0;
+      const canUp2 = y > 1;
+      const canUp3 = y > 2;
+      const canDn1 = y < H - 1;
+      const canDn2 = y < H - 2;
+      const canDn10 = y < H - 10;
+      const inY = y > 1 && y < H - 2;
+
       for (let x = 0; x < W; x++) {
         const idx = row + x;
-        if (this.mask[idx] === 0) continue;
+        if (mask[idx] === 0) continue;
 
-        const isTop1 = y > 0 && this.mask[idx - W] === 0;
-        const isTop2 = y > 1 && this.mask[idx - W * 2] === 0;
-        const isBot1 = y < H - 1 && this.mask[idx + W] === 0;
-        const isBot2 = y < H - 2 && this.mask[idx + W * 2] === 0;
-        const depth = distMap[idx] / 3;
-        const p = idx * 4;
-
-        // Crisp glossy walkable pia membrane
-        if (isTop1) {
-          if (x % 14 === 0) topEdgePoints.push({ x, y });
-          data[p] = clamp(cEdge[0] + 14, 0, 255);
-          data[p + 1] = clamp(cEdge[1] + 12, 0, 255);
-          data[p + 2] = clamp(cEdge[2] + 10, 0, 255);
+        const p = idx << 2;
+        if (canUp1 && mask[idx - W] === 0) {
+          if ((x & 15) === 0) topEdgePoints.push({ x, y });
+          const r1 = cEdgeR + 20;
+          const g1 = cEdgeG + 16;
+          const b1 = cEdgeB + 14;
+          data[p] = r1 > 255 ? 255 : r1;
+          data[p + 1] = g1 > 255 ? 255 : g1;
+          data[p + 2] = b1 > 255 ? 255 : b1;
           data[p + 3] = 255;
           continue;
         }
-        if (isTop2) {
-          data[p] = cGlow[0];
-          data[p + 1] = cGlow[1];
-          data[p + 2] = cGlow[2];
+        if (canUp2 && mask[idx - W * 2] === 0) {
+          data[p] = (cEdgeR + cGlowR) >> 1;
+          data[p + 1] = (cEdgeG + cGlowG) >> 1;
+          data[p + 2] = (cEdgeB + cGlowB) >> 1;
           data[p + 3] = 255;
           continue;
         }
-        // Shadowed overhang / ceiling underside rim for crisp figure-ground contrast
-        if (isBot1) {
-          data[p] = clamp(cCore[0] * 0.72 + 8, 0, 255);
-          data[p + 1] = clamp(cCore[1] * 0.85 + 22, 0, 255);
-          data[p + 2] = clamp(cCore[2] * 0.92 + 28, 0, 255);
+        if (canUp3 && mask[idx - W * 3] === 0) {
+          data[p] = cGlowR;
+          data[p + 1] = cGlowG;
+          data[p + 2] = cGlowB;
+          data[p + 3] = 255;
+          continue;
+        }
+        if (canDn1 && mask[idx + W] === 0) {
+          const r1 = (cCoreR * 0.65 + 6) | 0;
+          const g1 = (cCoreG * 0.82 + 20) | 0;
+          const b1 = (cCoreB * 0.94 + 30) | 0;
+          data[p] = r1 > 255 ? 255 : r1;
+          data[p + 1] = g1 > 255 ? 255 : g1;
+          data[p + 2] = b1 > 255 ? 255 : b1;
           data[p + 3] = 255;
           continue;
         }
 
-        // Compute 3D directional lighting normal from distMap gradient (sun from top-left)
+        const depth = distMap[idx] * 0.3333333;
+        const nIdxLarge = nyLargeRow | (((x >> 1) + seedOffX) & 255);
+        const nIdxFine = nyFineRow | ((x + seedOffX) & 255);
+        const fVal = fbm[nIdxLarge];
+        const rVal = ridge[nIdxLarge];
+        const cVal = cell[nIdxFine];
+
+        // 3D sculpted directional lighting (Chamfer macro normal + fBm micro bump)
         let shade = 0;
-        if (x > 1 && x < W - 2 && y > 1 && y < H - 2 && depth < 32) {
+        if (inY && x > 1 && x < W - 2 && depth < 38) {
           const gx = distMap[idx + 1] - distMap[idx - 1];
           const gy = distMap[idx + W] - distMap[idx - W];
-          const gLen = Math.hypot(gx, gy) || 1;
-          // Outward air normal is -(gx, gy)/gLen; dot with light dir (-0.42, -0.9)
-          const nl = clamp((-gx * -0.42 - gy * -0.9) / gLen, -1, 1);
-          const rimFade = 1 - depth / 32;
-          shade = nl * 28 * rimFade;
+          const gLenSq = gx * gx + gy * gy;
+          if (gLenSq > 0) {
+            const invLen = 1 / Math.sqrt(gLenSq);
+            let nl = (gx * 0.44 + gy * 0.898) * invLen;
+            if (nl > 1) nl = 1;
+            else if (nl < -1) nl = -1;
+            shade = nl * 34 * (1 - depth * 0.0263);
+          }
         }
+        // Subtle organic interior bump-mapping from ridge gradient
+        const rRight = ridge[nyLargeRow | ((((x >> 1) + seedOffX) + 1) & 255)];
+        const bumpShade = (rVal - rRight) * 26;
 
-        // Layered organic strata: gray-matter cells -> myelin band -> white-matter tracts -> deep core
-        const tractWave =
-          Math.sin((x * 0.02 + Math.sin(y * 0.017) * 3.4) * 1.6) * 0.55 +
-          Math.cos(y * 0.042 - Math.sin(x * 0.013) * 2.4) * 0.45;
-        const fineCell = Math.sin(x * 0.145 + y * 0.095) * Math.cos(y * 0.135 - x * 0.075);
-        const microBump = Math.sin(x * 0.055 - y * 0.032) * 0.5 + Math.cos(x * 0.028 + y * 0.064) * 0.5;
-        const grain = (((x * 374761 + y * 668265) ^ (x * y)) & 255) / 255 - 0.5;
-
+        // Organic histological strata with slight noisy depth warp (removes rigid contour lines!)
+        const effDepth = depth + fVal * 4.5;
         let cr, cg, cb;
-        if (depth <= 16) {
-          const t = depth / 16;
-          cr = lerp(cOuter[0], cMid[0], t);
-          cg = lerp(cOuter[1], cMid[1], t);
-          cb = lerp(cOuter[2], cMid[2], t);
-        } else if (depth <= 24) {
-          // Subtle pale myelinated boundary halo
-          const t = Math.sin(((depth - 16) / 8) * Math.PI);
-          cr = lerp(cMid[0], cGlow[0], t * 0.24);
-          cg = lerp(cMid[1], cGlow[1], t * 0.22);
-          cb = lerp(cMid[2], cGlow[2], t * 0.22);
-        } else if (depth <= 85) {
-          const t = (depth - 24) / 61;
-          cr = lerp(cMid[0], cDeep[0], t);
-          cg = lerp(cMid[1], cDeep[1], t);
-          cb = lerp(cMid[2], cDeep[2], t);
+        if (effDepth <= 16) {
+          const t = effDepth < 0 ? 0 : effDepth * 0.0625;
+          cr = cOuterR + (cMidR - cOuterR) * t;
+          cg = cOuterG + (cMidG - cOuterG) * t;
+          cb = cOuterB + (cMidB - cOuterB) * t;
+        } else if (effDepth <= 26) {
+          // Luminous pale myelinated subcortical boundary band
+          const u = (effDepth - 16) * 0.1;
+          const bell = 4 * u * (1 - u);
+          cr = cMidR + (cGlowR - cMidR) * (bell * 0.28);
+          cg = cMidG + (cGlowG - cMidG) * (bell * 0.25);
+          cb = cMidB + (cGlowB - cMidB) * (bell * 0.24);
+        } else if (effDepth <= 88) {
+          const t = (effDepth - 26) * 0.01613;
+          cr = cMidR + (cDeepR - cMidR) * t;
+          cg = cMidG + (cDeepG - cMidG) * t;
+          cb = cMidB + (cDeepB - cMidB) * t;
         } else {
-          const t = clamp((depth - 85) / 125, 0, 1);
-          cr = lerp(cDeep[0], cCore[0], t);
-          cg = lerp(cDeep[1], cCore[1], t);
-          cb = lerp(cDeep[2], cCore[2], t);
+          let t = (effDepth - 88) * 0.008;
+          if (t > 1) t = 1;
+          cr = cDeepR + (cCoreR - cDeepR) * t;
+          cg = cDeepG + (cCoreG - cDeepG) * t;
+          cb = cDeepB + (cCoreB - cDeepB) * t;
         }
 
-        // Underside ambient occlusion near ceilings/overhangs
-        const underAO = isBot2 ? -18 : y < H - 10 && this.mask[(y + 10) * W + x] === 0 ? -10 : 0;
-        const mod = shade + tractWave * 14 + microBump * 7 + fineCell * 5.5 + grain * 7 + underAO;
-        data[p] = clamp(cr + mod, 0, 255);
-        data[p + 1] = clamp(cg + mod * 0.86, 0, 255);
-        data[p + 2] = clamp(cb + mod * 0.82, 0, 255);
+        const underAO =
+          canDn2 && mask[idx + W * 2] === 0 ? -20 : canDn10 && mask[idx + W * 10] === 0 ? -11 : 0;
+        const mod = shade + bumpShade + fVal * 16 + rVal * 13 + cVal * 7 + underAO;
+
+        let rr = (cr + mod) | 0;
+        let gg = (cg + mod * 0.86) | 0;
+        let bb = (cb + mod * 0.82) | 0;
+        data[p] = rr < 0 ? 0 : rr > 255 ? 255 : rr;
+        data[p + 1] = gg < 0 ? 0 : gg > 255 ? 255 : gg;
+        data[p + 2] = bb < 0 ? 0 : bb > 255 ? 255 : bb;
         data[p + 3] = 255;
       }
     }
@@ -4105,54 +4484,54 @@ class CorticalTerrain {
     ctx.save();
     ctx.globalCompositeOperation = 'source-atop';
 
-    // 1. Folded Cortical Sulci Grooves (paired shadow + specular highlight curves)
+    // 1. Folded Cortical Sulci Grooves (paired deep crease + wet specular highlight)
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    for (let i = 0; i < 42; i++) {
+    for (let i = 0; i < 48; i++) {
       let tx = 40 + r() * (W - 80);
-      let ty = 170 + r() * (H - 220);
-      let ang = r() - 0.5;
+      let ty = 155 + r() * (H - 205);
+      let ang = (r() - 0.5) * 1.1;
       const pts = [{ x: tx, y: ty }];
-      for (let s = 0; s < 12; s++) {
-        ang += (r() - 0.5) * 0.58;
-        tx += Math.cos(ang) * 26;
-        ty += Math.sin(ang) * 21;
+      for (let s = 0; s < 11; s++) {
+        ang += (r() - 0.5) * 0.62;
+        tx += Math.cos(ang) * 25;
+        ty += Math.sin(ang) * 20;
         pts.push({ x: tx, y: ty });
       }
-      ctx.strokeStyle = 'rgba(8, 3, 10, 0.16)';
+      ctx.strokeStyle = 'rgba(6, 2, 10, 0.22)';
       ctx.lineWidth = 6 + r() * 8;
       ctx.beginPath();
       pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(255, 228, 212, 0.08)';
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(255, 232, 218, 0.12)';
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x - 2, pt.y - 2.5) : ctx.lineTo(pt.x - 2, pt.y - 2.5)));
+      pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x - 2, pt.y - 2.6) : ctx.lineTo(pt.x - 2, pt.y - 2.6)));
       ctx.stroke();
     }
 
-    // 2. Branching Luminous Capillaries + Tiny Synaptic Pearl Nodes
-    for (let i = 0; i < 58; i++) {
+    // 2. Branching Luminous Capillary / Axon Vessels + Synaptic Pearl Nodes
+    for (let i = 0; i < 64; i++) {
       let vx = 55 + r() * (W - 110);
-      let vy = 120 + r() * (H - 175);
+      let vy = 115 + r() * (H - 165);
       let ang = (r() - 0.5) * Math.PI * 2;
-      const baseW = 1.4 + r() * 1.5;
+      const baseW = 1.5 + r() * 1.6;
       ctx.strokeStyle = theme.veinColor;
       ctx.lineWidth = baseW;
       ctx.beginPath();
       ctx.moveTo(vx, vy);
-      const steps = 8 + Math.floor(r() * 10);
+      const steps = 8 + Math.floor(r() * 9);
       for (let s = 0; s < steps; s++) {
-        ang += (r() - 0.5) * 0.9;
+        ang += (r() - 0.5) * 0.85;
         const nx = vx + Math.cos(ang) * (15 + r() * 11);
         const ny = vy + Math.sin(ang) * (15 + r() * 11);
         ctx.lineTo(nx, ny);
-        if (s > 2 && s % 3 === 0) {
+        if (s > 1 && s % 3 === 0) {
           ctx.stroke();
           ctx.beginPath();
           ctx.lineWidth = baseW * 0.52;
-          const bAng = ang + (r() < 0.5 ? 0.65 : -0.65);
+          const bAng = ang + (r() < 0.5 ? 0.68 : -0.68);
           const bx = nx + Math.cos(bAng) * 16;
           const by = ny + Math.sin(bAng) * 16;
           const ex = bx + Math.cos(bAng + 0.3) * 14;
@@ -4161,11 +4540,10 @@ class CorticalTerrain {
           ctx.lineTo(bx, by);
           ctx.lineTo(ex, ey);
           ctx.stroke();
-          // Delicate synaptic pearl node at branch tip
           ctx.fillStyle = theme.membraneEdge;
-          ctx.globalAlpha = 0.28;
+          ctx.globalAlpha = 0.34;
           ctx.beginPath();
-          ctx.arc(ex, ey, 1.8, 0, Math.PI * 2);
+          ctx.arc(ex, ey, 2.0, 0, Math.PI * 2);
           ctx.fill();
           ctx.globalAlpha = 1;
           ctx.lineWidth = baseW;
@@ -4178,55 +4556,67 @@ class CorticalTerrain {
       ctx.stroke();
     }
 
-    // 3. Glial Micro-Vacuoles & Depth Pores
-    for (let i = 0; i < 210; i++) {
+    // 3. Glial Micro-Vacuoles, Bioluminescent Pores & Depth Specks
+    for (let i = 0; i < 220; i++) {
       const cx = 55 + r() * (W - 110);
       const cy = 110 + r() * (H - 160);
-      const rad = 2.0 + r() * 6.5;
-      ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 228, 210, 0.12)' : 'rgba(10, 3, 8, 0.20)';
-      ctx.beginPath();
-      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-      ctx.fill();
-      if (i % 4 === 0 && rad > 4.2) {
-        ctx.strokeStyle = 'rgba(255, 224, 205, 0.18)';
-        ctx.lineWidth = 0.9;
-        ctx.stroke();
+      const rad = 1.8 + r() * 6.2;
+      if (i % 9 === 0) {
+        ctx.fillStyle = theme.uiAccent;
+        ctx.globalAlpha = 0.14;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 232, 215, 0.14)' : 'rgba(8, 2, 8, 0.22)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.fill();
+        if (i % 4 === 0 && rad > 4.0) {
+          ctx.strokeStyle = 'rgba(255, 230, 210, 0.20)';
+          ctx.lineWidth = 0.9;
+          ctx.stroke();
+        }
       }
     }
 
-    // 4. Glossy Membrane Beads along walkable top edges
+    // 4. Wet Specular Pia Membrane Beads along walkable top edges
     ctx.strokeStyle = theme.membraneEdge;
-    ctx.globalAlpha = 0.42;
-    ctx.lineWidth = 2.2;
+    ctx.globalAlpha = 0.48;
+    ctx.lineWidth = 2.3;
+    ctx.beginPath();
     for (const pt of topEdgePoints) {
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y + 1, 3.6, Math.PI * 1.1, Math.PI * 1.9);
-      ctx.stroke();
+      ctx.moveTo(pt.x - 3.2, pt.y + 0.5);
+      ctx.arc(pt.x, pt.y + 1.2, 3.6, Math.PI * 1.1, Math.PI * 1.9);
     }
+    ctx.stroke();
     ctx.restore();
 
-    // 5. Delicate Surface Receptor Micro-Tufts above walkable edges (outside source-atop!)
+    // 5. Delicate Surface Receptor Micro-Tufts above walkable edges (batched single stroke!)
     ctx.save();
     ctx.strokeStyle = theme.membraneGlow;
-    ctx.globalAlpha = 0.35;
+    ctx.globalAlpha = 0.38;
     ctx.lineWidth = 1.2;
     ctx.lineCap = 'round';
+    ctx.beginPath();
     for (let i = 0; i < topEdgePoints.length; i += 2) {
       const pt = topEdgePoints[i];
       if (pt.y < 140 || pt.y > H - 90) continue;
       const h = 3.5 + (i % 3) * 1.8;
       const sway = Math.sin(pt.x * 0.05) * 2.2;
-      ctx.beginPath();
       ctx.moveTo(pt.x, pt.y);
       ctx.quadraticCurveTo(pt.x + sway * 0.5, pt.y - h * 0.6, pt.x + sway, pt.y - h);
-      ctx.stroke();
     }
+    ctx.stroke();
     ctx.restore();
+
+    this.refreshMinimap();
   }
 
   isSolid(x, y) {
-    const ix = Math.floor(x);
-    const iy = Math.floor(y);
+    const ix = x | 0;
+    const iy = y | 0;
     if (ix < 0 || ix >= this.width || iy < 0 || iy >= this.height) return false;
     return this.mask[iy * this.width + ix] === 1;
   }
@@ -4240,6 +4630,7 @@ class CorticalTerrain {
     const y0 = clamp(Math.floor(cy - rInt), 0, H - 1);
     const y1 = clamp(Math.ceil(cy + rInt), 0, H - 1);
     const r2 = radius * radius;
+    const mask = this.mask;
 
     let pixelsRemoved = 0;
     for (let y = y0; y <= y1; y++) {
@@ -4249,8 +4640,8 @@ class CorticalTerrain {
       for (let x = x0; x <= x1; x++) {
         const dx = x - cx;
         if (dx * dx + dy2 <= r2) {
-          if (this.mask[row + x] === 1) {
-            this.mask[row + x] = 0;
+          if (mask[row + x] === 1) {
+            mask[row + x] = 0;
             pixelsRemoved++;
           }
         }
@@ -4261,36 +4652,36 @@ class CorticalTerrain {
     ctx.save();
     ctx.globalCompositeOperation = 'source-atop';
 
-    // Scorched gradient rim
-    const scorchGrad = ctx.createRadialGradient(cx, cy, radius * 0.72, cx, cy, radius + 15);
+    // Scorched gradient rim with glowing hot bio-char
+    const scorchGrad = ctx.createRadialGradient(cx, cy, radius * 0.7, cx, cy, radius + 16);
     scorchGrad.addColorStop(0, theme.scorchInner);
     scorchGrad.addColorStop(0.32, theme.scorchOuter);
-    scorchGrad.addColorStop(0.75, 'rgba(18, 6, 10, 0.55)');
+    scorchGrad.addColorStop(0.75, 'rgba(18, 6, 10, 0.58)');
     scorchGrad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = scorchGrad;
     ctx.beginPath();
-    ctx.arc(cx, cy, radius + 15, 0, Math.PI * 2);
+    ctx.arc(cx, cy, radius + 16, 0, Math.PI * 2);
     ctx.fill();
 
-    // Subtle radiating micro-fracture cracks around impact
+    // Radiating micro-fracture cracks around impact
     if (radius >= 24) {
       ctx.strokeStyle = theme.scorchOuter;
-      ctx.globalAlpha = 0.65;
+      ctx.globalAlpha = 0.68;
       ctx.lineWidth = 1.4;
-      const cracks = Math.min(8, Math.floor(radius / 9));
+      const cracks = Math.min(9, Math.floor(radius / 8));
+      ctx.beginPath();
       for (let i = 0; i < cracks; i++) {
         const a = (i / cracks) * Math.PI * 2 + Math.sin(cx + i * 2.1) * 0.4;
         const r1 = radius - 1;
-        const r2 = radius + 8 + ((i * 7) % 10);
-        ctx.beginPath();
+        const r2c = radius + 9 + ((i * 7) % 11);
         ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
         ctx.lineTo(
-          cx + Math.cos(a + 0.1) * ((r1 + r2) * 0.5),
-          cy + Math.sin(a + 0.1) * ((r1 + r2) * 0.5)
+          cx + Math.cos(a + 0.1) * ((r1 + r2c) * 0.5),
+          cy + Math.sin(a + 0.1) * ((r1 + r2c) * 0.5)
         );
-        ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
-        ctx.stroke();
+        ctx.lineTo(cx + Math.cos(a) * r2c, cy + Math.sin(a) * r2c);
       }
+      ctx.stroke();
       ctx.globalAlpha = 1;
     }
 
@@ -4301,6 +4692,7 @@ class CorticalTerrain {
     ctx.fill();
     ctx.restore();
 
+    if (pixelsRemoved > 0) this.refreshMinimap();
     return pixelsRemoved;
   }
 
@@ -4366,7 +4758,6 @@ class CorticalTerrain {
       const x = Math.round(minX + r() * (maxX - minX));
       const y = Math.round(minY + r() * (maxY - minY));
       if (!this.isAreaClear(x, y, clearRadius)) continue;
-      // Prefer open air with solid ground somewhere below (so portals stay near action!)
       let hasGroundBelow = false;
       for (let py = y + clearRadius; py < waterLevel - 20; py += 12) {
         if (this.isSolid(x, py)) {
@@ -4387,9 +4778,7 @@ class CorticalTerrain {
       const cHi = clamp(Math.floor(hiX), cLo + 20, this.width - 140);
       for (let i = 0; i < tries; i++) {
         const x = Math.round(cLo + r() * (cHi - cLo));
-        // Scan upward from just above water to locate a solid surface with >= 65px air shaft above it
         let airAbove = 0;
-        let lastSolidY = -1;
         for (let y = 36; y < waterLevel - 35; y++) {
           if (!this.isSolid(x, y)) {
             airAbove++;
@@ -4401,7 +4790,6 @@ class CorticalTerrain {
               const maxSafeY = y - 36;
               if (maxSafeY < minSafeY) {
                 airAbove = 0;
-                lastSolidY = y;
                 continue;
               }
               const spawnY = underRoof
@@ -4409,13 +4797,11 @@ class CorticalTerrain {
                 : clamp(Math.min(y - 140, 92), minSafeY, maxSafeY);
               if (!this.isAreaClear(x, spawnY, 14)) {
                 airAbove = 0;
-                lastSolidY = y;
                 continue;
               }
               return { x, y: spawnY, groundY: y };
             }
             airAbove = 0;
-            lastSolidY = y;
           }
         }
       }
@@ -4559,6 +4945,8 @@ class Neuron {
     this.facing = isTargetDummy ? -1 : 1;
     this.aimAngle = this.facing === 1 ? -0.42 : Math.PI + 0.42;
     this.grounded = false;
+    this.skidding = false;
+    this.skidDustAcc = 0;
     this.tumbling = false;
     this.tumbleAngle = 0;
     this.tumbleSpin = 0;
@@ -4635,6 +5023,7 @@ class Neuron {
     if (!this.alive) return true;
     if (this.dying) return false;
     if (this.rope.active) return false;
+    if (this.skidding) return false;
     return this.grounded && !this.tumbling && Math.hypot(this.vx, this.vy) < 18;
   }
 
@@ -4642,6 +5031,7 @@ class Neuron {
     this.vx += ix;
     this.vy += iy;
     this.grounded = false;
+    this.skidding = false;
     this.idleAction = 'none';
     this.squashX = 0.82;
     this.squashY = 1.24;
@@ -4945,13 +5335,19 @@ class Neuron {
       }
     }
 
-    if (this._collidesTerrain(terrain, this.x, this.y)) {
+    // Grounded standing/walking neurons only resolve overlap if their narrow torso core is actually embedded
+    // (prevents wide air-circle corners from shoving neurons backwards off gentle slopes!)
+    if (this.grounded && !this.tumbling && !this.skidding) {
+      if (this._collidesWalkCapsule(terrain, this.x, this.y, this.facing)) {
+        this._resolveOverlap(terrain);
+      }
+    } else if (this._collidesTerrain(terrain, this.x, this.y)) {
       this._resolveOverlap(terrain);
     }
 
-    // --- SMOOTH WALKING & SLOPE CLIMBING ---
+    // --- SMOOTH WORMS-STYLE WALKING & OBSTACLE/SLOPE CLIMBING ---
     this.isWalking = false;
-    if (input && this.grounded && !this.tumbling) {
+    if (input && this.grounded && !this.tumbling && !this.skidding) {
       const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
       if (moveDir !== 0) {
         if (this.facing !== moveDir) {
@@ -4962,37 +5358,60 @@ class Neuron {
         }
 
         const roleSpeedMult = !this.isTargetDummy && this.role && this.role.id === 'motor' ? 1.2 : 1.0;
-        const walkSpeed = 132 * roleSpeedMult;
+        const walkSpeed = 136 * roleSpeedMult;
         const totalMove = moveDir * walkSpeed * dt;
         const microSteps = Math.max(1, Math.ceil(Math.abs(totalMove) / 1.5));
         const dxStep = totalMove / microSteps;
 
         let movedAny = false;
+        let climbSum = 0;
         for (let m = 0; m < microSteps; m++) {
           const targetX = clamp(this.x + dxStep, 22, WORLD_WIDTH - 22);
           let climbed = false;
-          for (let climb = 0; climb <= 14; climb++) {
-            if (!this._collidesWalkBody(terrain, targetX, this.y - climb)) {
+          // Smoothly climb obstacles, crater rims and steep cortical ridges up to 18px!
+          for (let climb = 0; climb <= 18; climb++) {
+            const testY = this.y - climb;
+            if (
+              !this._collidesWalkCapsule(terrain, targetX, testY, moveDir) &&
+              !terrain.isSolid(targetX, testY + this.radius - 3)
+            ) {
               this.x = targetX;
-              this.y -= climb;
+              this.y = testY;
+              climbSum += climb;
               climbed = true;
               movedAny = true;
               break;
             }
           }
+          // Micro-duck tolerance (1-3px) so a tiny overhead pixel never traps a walking neuron
+          if (!climbed) {
+            for (let duck = 1; duck <= 3; duck++) {
+              const testY = this.y + duck;
+              if (!this._collidesWalkCapsule(terrain, targetX, testY, moveDir)) {
+                this.x = targetX;
+                this.y = testY;
+                climbed = true;
+                movedAny = true;
+                break;
+              }
+            }
+          }
           if (!climbed) break;
 
+          // Step smoothly down slopes up to 16px before detaching into air
           let dropped = 0;
-          while (dropped < 12 && !this._hasFooting(terrain, this.x, this.y + 1)) {
+          while (dropped < 16 && !this._hasFooting(terrain, this.x, this.y + 1)) {
             this.y += 1;
             dropped++;
           }
-          if (dropped >= 12 && !this._hasFooting(terrain, this.x, this.y + 1)) {
+          if (dropped >= 16 && !this._hasFooting(terrain, this.x, this.y + 1)) {
             this.grounded = false;
-            this.vx = moveDir * 48;
+            this.vx = moveDir * 52;
             this.fallPeakY = this.y;
             break;
           }
+          // Slight natural pace adjustment on steep climbs
+          if (climbSum >= 6) break;
         }
 
         if (movedAny) {
@@ -5017,6 +5436,67 @@ class Neuron {
           game.onPlayerMoved(this);
         }
       }
+    }
+
+    // --- WORMS-STYLE SKIDDING / SLIDING ALONG SLOPES ---
+    if (this.skidding && this.grounded) {
+      const slopeNorm = terrain.getSurfaceNormal(this.x, this.y + this.radius - 1);
+      // Gravity pulls skidding neuron down steeper slopes!
+      this.vx += slopeNorm.x * gravity * 0.48 * dt;
+      this.vx *= Math.pow(0.24, dt);
+      const slideMove = this.vx * dt;
+      const steps = Math.max(1, Math.ceil(Math.abs(slideMove) / 2));
+      const sx = slideMove / steps;
+      const sDir = sx >= 0 ? 1 : -1;
+      for (let i = 0; i < steps; i++) {
+        const tx = clamp(this.x + sx, 22, WORLD_WIDTH - 22);
+        let stepped = false;
+        for (let climb = 0; climb <= 12; climb++) {
+          if (!this._collidesWalkCapsule(terrain, tx, this.y - climb, sDir)) {
+            this.x = tx;
+            this.y -= climb;
+            stepped = true;
+            break;
+          }
+        }
+        if (!stepped) {
+          this.vx = -this.vx * 0.35;
+          break;
+        }
+        let dropped = 0;
+        while (dropped < 14 && !this._hasFooting(terrain, this.x, this.y + 1)) {
+          this.y += 1;
+          dropped++;
+        }
+        if (dropped >= 14 && !this._hasFooting(terrain, this.x, this.y + 1)) {
+          this.grounded = false;
+          this.skidding = false;
+          this.tumbling = Math.abs(this.vx) > 95;
+          if (this.tumbling) this.tumbleSpin = sDir * clamp(Math.abs(this.vx) * 0.04, 4, 12);
+          this.fallPeakY = this.y;
+          break;
+        }
+      }
+      this.skidDustAcc += dt;
+      if (this.skidDustAcc >= 0.065 && Math.abs(this.vx) > 36) {
+        this.skidDustAcc = 0;
+        game.particles.spawnSpark(
+          this.x - sDir * 4,
+          this.y + this.radius - 2,
+          -this.vx * 0.25 + randRange(-25, 25),
+          -randRange(22, 60),
+          game.theme.tissueOuter,
+          2.3,
+          0.35
+        );
+      }
+      if (this.grounded && Math.abs(this.vx) < 26 && Math.abs(slopeNorm.x) < 0.45) {
+        this.vx = 0;
+        this.skidding = false;
+      }
+      this._checkPortals(game);
+      this._checkWater(game);
+      return;
     }
 
     // --- GRAVITY & AIR PHYSICS ---
@@ -5050,11 +5530,11 @@ class Neuron {
           const normal = this._getCollisionNormal(terrain, nextX, nextY, this.vx, this.vy);
           const impactSpeed = -(this.vx * normal.x + this.vy * normal.y);
 
-          if (this.tumbling && impactSpeed > 120) {
-            const bounce = 0.38;
+          if (this.tumbling && impactSpeed > 130) {
+            const bounce = 0.36;
             this.vx += (1 + bounce) * impactSpeed * normal.x;
             this.vy += (1 + bounce) * impactSpeed * normal.y;
-            this.vx *= 0.74;
+            this.vx *= 0.76;
             this.tumbleSpin *= -0.55;
             this.squashX = 1.24;
             this.squashY = 0.78;
@@ -5076,18 +5556,27 @@ class Neuron {
               const fd = Math.floor((this.vy - 345) * 0.08);
               if (fd > 2) this.damage(fd, game);
             }
+            // Project landing momentum along slope tangent so fast landings skid/slide!
+            const tangentX = -normal.y;
+            const slideVx = this.vx * 0.78 + normal.x * Math.max(0, this.vy) * 0.22;
             this.vy = 0;
-            this.vx *= 0.35;
-            if (Math.abs(this.vx) < 16) this.vx = 0;
             this.grounded = true;
             this.tumbling = false;
             this.tumbleAngle = 0;
             this.fallPeakY = this.y;
+            if (Math.abs(slideVx) > 62 && Math.abs(tangentX) > 0.3) {
+              this.vx = clamp(slideVx, -340, 340);
+              this.skidding = true;
+              this.facing = this.vx >= 0 ? 1 : -1;
+            } else {
+              this.vx = Math.abs(slideVx * 0.35) < 16 ? 0 : slideVx * 0.35;
+              this.skidding = false;
+            }
           } else {
             if (impactSpeed > 0) {
               this.vx += 1.05 * impactSpeed * normal.x;
               this.vy += 1.05 * impactSpeed * normal.y;
-              this.vx *= 0.45;
+              this.vx *= 0.48;
               this.vy *= 0.55;
             }
             if (Math.hypot(this.vx, this.vy) < 28 && this._hasFooting(terrain, this.x, this.y + 4)) {
@@ -5095,6 +5584,7 @@ class Neuron {
               this.vy = 0;
               this.grounded = true;
               this.tumbling = false;
+              this.skidding = false;
               this.tumbleAngle = 0;
             }
           }
@@ -5218,21 +5708,22 @@ class Neuron {
     );
   }
 
-  _collidesWalkBody(terrain, cx, cy) {
-    const rx = this.radius - 4.5;
-    const ry = this.radius - 2.5;
+  _collidesWalkCapsule(terrain, cx, cy, moveDir = 1) {
+    // Slim torso capsule: leaves ankle zone (cy + 8 .. cy + 12) free so gentle slopes & crater rims never snag!
+    const frontX = cx + moveDir * 5.5;
+    const backX = cx - moveDir * 4.0;
     return (
-      terrain.isSolid(cx, cy + ry) ||
-      terrain.isSolid(cx, cy - ry) ||
-      terrain.isSolid(cx + rx, cy) ||
-      terrain.isSolid(cx - rx, cy) ||
-      terrain.isSolid(cx + rx * 0.75, cy - ry * 0.65) ||
-      terrain.isSolid(cx - rx * 0.75, cy - ry * 0.65)
+      terrain.isSolid(cx, cy) ||
+      terrain.isSolid(cx, cy - 8.5) ||
+      terrain.isSolid(frontX, cy - 2) ||
+      terrain.isSolid(frontX, cy - 7.5) ||
+      terrain.isSolid(frontX, cy + 5.5) ||
+      terrain.isSolid(backX, cy - 3)
     );
   }
 
   _collidesTerrain(terrain, cx, cy) {
-    const r = this.radius - 2;
+    const r = this.radius - 3;
     return (
       terrain.isSolid(cx, cy + r) ||
       terrain.isSolid(cx, cy - r) ||
@@ -5250,11 +5741,21 @@ class Neuron {
       this.alive = false;
       this.dying = false;
       this.inWater = true;
+      this.skidding = false;
       this.rope.active = false;
       this.hp = 0;
       game.audio.playSplash();
-      game.particles.spawnWaterSplash(this.x, game.waterLevel, game.theme, 28);
-      game.particles.spawnCallout(this.x, game.waterLevel - 40, 'В ЛИКВОР!', '#38f2d8');
+      game.particles.spawnWaterSplash(this.x, game.waterLevel, game.theme, 32);
+      game.particles.rings.push({
+        x: this.x,
+        y: game.waterLevel,
+        r: 6,
+        maxR: 46,
+        color: game.theme.waterFoam,
+        life: 0.5,
+        maxLife: 0.5,
+      });
+      game.particles.spawnCallout(this.x, game.waterLevel - 40, '💧 В ЛИКВОР!', '#38f2d8');
       if (this.isTargetDummy) game.onTrainingTargetDestroyed(this);
       else game.addKillFeed(`💧 ${this.name} (${this.team.name}) растворился в ликворе!`);
     }
@@ -5262,21 +5763,23 @@ class Neuron {
 }
 
 // ============================================================================
-// Iconic Worms Running Sheep (Bio-Impulsive Runner!)
+// Iconic Worms Running Sheep & Mad Herd Charger!
 // ============================================================================
 class RunningSheep {
-  constructor(x, y, dir, owner, weapon, overdrive = false) {
+  constructor(x, y, dir, owner, weapon, overdrive = false, variant = 'sheep') {
     this.x = x;
     this.y = y;
     this.dir = dir >= 0 ? 1 : -1;
-    this.vx = this.dir * 195;
+    this.variant = variant; // 'sheep' | 'charger' (mad_herd)
+    this.runSpeed = variant === 'charger' ? 245 : 195;
+    this.vx = this.dir * this.runSpeed;
     this.vy = -120;
     this.owner = owner;
     this.weapon = weapon;
     this.overdrive = overdrive;
     this.alive = true;
-    this.fuse = 6.0;
-    this.hopTimer = 0.25;
+    this.fuse = variant === 'charger' ? 4.4 : 6.0;
+    this.hopTimer = 0.22;
     this.phase = 0;
     this.grounded = false;
     this.radius = 12;
@@ -5285,7 +5788,7 @@ class RunningSheep {
   update(dt, game) {
     if (!this.alive) return;
     this.fuse -= dt;
-    this.phase += dt * 16;
+    this.phase += dt * (this.variant === 'charger' ? 20 : 16);
     this.hopTimer -= dt;
 
     if (this.fuse <= 0) {
@@ -5295,7 +5798,7 @@ class RunningSheep {
 
     const t = game.terrain;
     this.vy += game.getGravity() * dt;
-    this.vx = this.dir * 195;
+    this.vx = this.dir * this.runSpeed;
     if (this.portalCooldown > 0) this.portalCooldown = Math.max(0, this.portalCooldown - dt);
 
     const substeps = Math.max(1, Math.ceil((Math.hypot(this.vx, this.vy) * dt) / 5));
@@ -5308,7 +5811,7 @@ class RunningSheep {
       // Bounce off world walls
       if (nx <= 24 || nx >= WORLD_WIDTH - 24) {
         this.dir *= -1;
-        this.vx = this.dir * 195;
+        this.vx = this.dir * this.runSpeed;
       }
 
       // Ceiling collision bounce (cavern / fortress roofs)
@@ -5342,7 +5845,7 @@ class RunningSheep {
 
       if (!moved) {
         this.dir *= -1;
-        this.vx = this.dir * 195;
+        this.vx = this.dir * this.runSpeed;
         this.vy = Math.min(this.vy, -155);
         game.audio.playBounce(0.5);
         break;
@@ -5807,6 +6310,98 @@ class BioMine {
   }
 }
 
+// ============================================================================
+// Legendary Crate-Only Weapon: Titanium Monolith (Concrete Donkey homage!)
+// ============================================================================
+class MonolithDrop {
+  constructor(x, owner, weapon, overdrive = false) {
+    this.x = clamp(x, 60, WORLD_WIDTH - 60);
+    this.y = -55;
+    this.vy = 260;
+    this.owner = owner;
+    this.weapon = weapon;
+    this.overdrive = overdrive;
+    this.alive = true;
+    this.bouncesLeft = 5;
+    this.slamCooldown = 0;
+    this.w = 48;
+    this.h = 56;
+    this.age = 0;
+  }
+
+  update(dt, game) {
+    if (!this.alive) return;
+    this.age += dt;
+    if (this.slamCooldown > 0) this.slamCooldown -= dt;
+    if (this.age > 9.5) {
+      this.alive = false;
+      return;
+    }
+
+    this.vy += game.getGravity() * 1.48 * dt;
+    this.vy = Math.min(this.vy, 980);
+    const substeps = Math.max(1, Math.ceil((Math.abs(this.vy) * dt) / 6));
+    const sdt = dt / substeps;
+
+    for (let s = 0; s < substeps; s++) {
+      this.y += this.vy * sdt;
+      if (this.y >= game.waterLevel + 10) {
+        this.alive = false;
+        game.audio.playSplash();
+        game.particles.spawnWaterSplash(this.x, game.waterLevel, game.theme, 44);
+        game.particles.rings.push({
+          x: this.x,
+          y: game.waterLevel,
+          r: 12,
+          maxR: 92,
+          color: game.theme.waterFoam,
+          life: 0.65,
+          maxLife: 0.65,
+        });
+        return;
+      }
+
+      if (this.vy > 0 && this.slamCooldown <= 0) {
+        const hitGround =
+          game.terrain.isSolid(this.x, this.y + 24) ||
+          game.terrain.isSolid(this.x - 16, this.y + 24) ||
+          game.terrain.isSolid(this.x + 16, this.y + 24);
+        let hitNeuron = false;
+        for (const n of game.neurons) {
+          if (!n.alive || n.dying) continue;
+          if (Math.abs(n.x - this.x) < 30 && Math.abs(n.y - this.y) < 34) {
+            hitNeuron = true;
+            break;
+          }
+        }
+        if (hitGround || hitNeuron) {
+          const dmgMult = (this.overdrive ? 1.35 : 1.0) * game.activeBioEvent.dmgMult;
+          game.audio.playMonolithSlam?.();
+          game.explode(
+            this.x,
+            this.y + 18,
+            this.weapon.blastRadius * (this.overdrive ? 1.15 : 1),
+            this.weapon.damage * dmgMult,
+            this.weapon.knockback,
+            this.owner,
+            { color: '#f59e0b', overdrive: this.overdrive, isSupernova: this.bouncesLeft === 5 }
+          );
+          this.bouncesLeft--;
+          if (this.bouncesLeft <= 0) {
+            // Final smash keeps plummeting straight through to the liquor!
+            this.slamCooldown = 0.24;
+            this.vy = Math.max(this.vy * 0.6, 320);
+          } else {
+            this.vy = -410;
+            this.slamCooldown = 0.2;
+          }
+          break;
+        }
+      }
+    }
+  }
+}
+
 class NeuroCrate {
   constructor(x, y, kind) {
     this.x = x;
@@ -5815,7 +6410,19 @@ class NeuroCrate {
     this.kind = kind;
     this.alive = true;
     this.parachuting = true;
+    this.justCut = false;
     this.bob = nextRand() * Math.PI * 2;
+  }
+
+  cutParachute(game) {
+    if (!this.alive || !this.parachuting) return false;
+    this.parachuting = false;
+    this.justCut = true;
+    this.vy = Math.max(this.vy, 215);
+    const col = this.kind === 'medkit' ? '#4ade80' : this.kind === 'overdrive' ? '#fef08a' : '#f59e0b';
+    game.particles.spawnDetachedCanopy(this.x, this.y - 30, col);
+    game.particles.spawnBurst(this.x, this.y - 16, col, 8, game.settings.particlesMult);
+    return true;
   }
 
   update(dt, game) {
@@ -5824,7 +6431,7 @@ class NeuroCrate {
 
     if (!game.terrain.isSolid(this.x, this.y + 12)) {
       if (this.parachuting) {
-        this.vy = 62;
+        this.vy = 58;
         const driftX = clamp(this.x + game.wind * 0.14 * dt, 60, WORLD_WIDTH - 60);
         const leadX = driftX + Math.sign(game.wind) * 10;
         if (
@@ -5836,21 +6443,31 @@ class NeuroCrate {
           this.x = driftX;
         }
       } else {
-        this.vy += game.getGravity() * dt;
+        this.vy += game.getGravity() * 1.15 * dt;
       }
       const nextY = this.y + this.vy * dt;
       if (nextY >= game.waterLevel) {
         this.alive = false;
-        game.particles.spawnWaterSplash(this.x, game.waterLevel, game.theme, 10);
+        game.audio.playSplash();
+        game.particles.spawnWaterSplash(this.x, game.waterLevel, game.theme, 12);
         return;
       }
       if (game.terrain.isSolid(this.x, nextY + 12) || game.terrain.isSolid(this.x, nextY)) {
+        if (this.justCut || this.vy > 180) {
+          game.audio.playBounce(0.45);
+          game.particles.spawnBurst(this.x, this.y + 10, game.theme.tissueOuter, 8, game.settings.particlesMult);
+        }
         this.parachuting = false;
+        this.justCut = false;
         this.vy = 0;
       } else {
         this.y = nextY;
       }
     } else {
+      if (this.justCut) {
+        this.justCut = false;
+        game.audio.playBounce(0.35);
+      }
       this.parachuting = false;
       this.vy = 0;
     }
@@ -5866,25 +6483,40 @@ class NeuroCrate {
 
   collect(neuron, game) {
     this.alive = false;
-    game.audio.playPickup();
     const team = game.teams[neuron.teamIndex];
 
     if (this.kind === 'medkit') {
+      game.audio.playPickup();
       neuron.heal(35, game);
       game.addKillFeed(`💊 ${neuron.name} подобрал Дофамин (+35 HP)`);
+      game.particles.spawnBurst(this.x, this.y, '#4ade80', 16);
     } else if (this.kind === 'overdrive') {
+      game.audio.playPickup();
       team.charge = Math.min(100, team.charge + 55);
       game.particles.spawnDamageText(neuron.x, neuron.y - 30, '+55% ЗАРЯД ⚡', '#fef08a');
       game.addKillFeed(`⚡ ${neuron.name} усилил Овердрайв команды!`);
+      game.particles.spawnBurst(this.x, this.y, '#fef08a', 18);
     } else {
-      const rarePool = ['supernova', 'banana', 'sheep', 'homing', 'airstrike', 'girder', 'dynamite'];
-      const pickedId = rarePool[Math.floor(nextRand() * rarePool.length)];
+      // Weapon crate: 68% chance for Crate-Only Legendary Unique Weapon, 32% rare standard!
+      const legendaryPool = ['donkey', 'armageddon', 'mad_herd', 'vampire_ray'];
+      const rarePool = ['supernova', 'banana', 'sheep', 'homing', 'airstrike', 'dynamite'];
+      const isLegend = nextRand() < 0.68;
+      const pool = isLegend ? legendaryPool : rarePool;
+      const pickedId = pool[Math.floor(nextRand() * pool.length)];
       const w = WEAPON_BY_ID[pickedId];
       team.ammo[pickedId] = (team.ammo[pickedId] || 0) + 1;
-      game.particles.spawnDamageText(neuron.x, neuron.y - 30, `+1 ${w.short}`, '#67e8f9');
-      game.addKillFeed(`📦 ${neuron.name} нашёл: ${w.icon} ${w.name}`);
+      if (isLegend) {
+        game.audio.playLegendaryPickup?.();
+        game.particles.spawnCallout(neuron.x, neuron.y - 38, `🌟 ЛЕГЕНДА: ${w.icon} ${w.short}!`, '#fef08a');
+        game.addKillFeed(`🌟 ${neuron.name} нашёл уникальное оружие: ${w.icon} ${w.name}!`);
+        game.particles.spawnBurst(this.x, this.y, '#f59e0b', 26);
+      } else {
+        game.audio.playPickup();
+        game.particles.spawnDamageText(neuron.x, neuron.y - 30, `+1 ${w.short}`, '#67e8f9');
+        game.addKillFeed(`📦 ${neuron.name} нашёл: ${w.icon} ${w.name}`);
+        game.particles.spawnBurst(this.x, this.y, '#7efce9', 16);
+      }
     }
-    game.particles.spawnBurst(this.x, this.y, '#7efce9', 16);
     game.syncHud();
   }
 }
@@ -5957,6 +6589,8 @@ class ParticleSystem {
     this.debris = [];
     this.smoke = [];
     this.embers = [];
+    this.canopies = [];
+    this.drainOrbs = [];
   }
 
   clear() {
@@ -5967,10 +6601,40 @@ class ParticleSystem {
     this.debris.length = 0;
     this.smoke.length = 0;
     this.embers.length = 0;
+    this.canopies.length = 0;
+    this.drainOrbs.length = 0;
+  }
+
+  spawnDetachedCanopy(x, y, color = '#67e8f9') {
+    this.canopies.push({
+      x,
+      y,
+      vx: (Math.random() - 0.5) * 35,
+      vy: -42,
+      rot: (Math.random() - 0.5) * 0.4,
+      vrot: (Math.random() < 0.5 ? -1 : 1) * (1.2 + Math.random() * 1.4),
+      color,
+      life: 1.5,
+      maxLife: 1.5,
+    });
+  }
+
+  spawnDrainOrb(x, y, targetNeuron, color = '#ec4899') {
+    if (!targetNeuron || this.drainOrbs.length > 40) return;
+    this.drainOrbs.push({
+      x,
+      y,
+      vx: (Math.random() - 0.5) * 180,
+      vy: -60 - Math.random() * 120,
+      target: targetNeuron,
+      color,
+      life: 1.1,
+      maxLife: 1.1,
+    });
   }
 
   spawnSpark(x, y, vx, vy, color, size = 3, life = 0.6) {
-    if (this.sparks.length > 560) return;
+    if (this.sparks.length > 500) return;
     this.sparks.push({ x, y, vx, vy, color, size, life, maxLife: life });
   }
 
@@ -6002,7 +6666,7 @@ class ParticleSystem {
 
     const smokeCount = Math.round((4 + radius * 0.11) * mult);
     for (let i = 0; i < smokeCount; i++) {
-      if (this.smoke.length > 90) break;
+      if (this.smoke.length > 85) break;
       const a = Math.random() * Math.PI * 2;
       const d = Math.random() * radius * 0.45;
       this.smoke.push({
@@ -6034,7 +6698,7 @@ class ParticleSystem {
 
     const debrisCount = Math.round((6 + radius * 0.15) * mult);
     for (let i = 0; i < debrisCount; i++) {
-      if (this.debris.length > 200) break;
+      if (this.debris.length > 180) break;
       const a = -Math.PI + Math.random() * Math.PI;
       const spd = 95 + Math.random() * 265;
       this.debris.push({
@@ -6083,19 +6747,32 @@ class ParticleSystem {
   }
 
   spawnDamageText(x, y, text, color) {
-    this.texts.push({ x, y, text, color, vy: -48, life: 1.45, maxLife: 1.45, big: false });
+    // Stagger vertically when multi-hits happen on the same spot
+    let ty = y;
+    for (const existing of this.texts) {
+      if (Math.abs(existing.x - x) < 34 && Math.abs(existing.y - ty) < 16) {
+        ty -= 16;
+      }
+    }
+    this.texts.push({ x, y: ty, text, color, vy: -48, life: 1.45, maxLife: 1.45, big: false });
   }
 
   spawnCallout(x, y, text, color) {
     this.texts.push({ x, y, text, color, vy: -32, life: 1.85, maxLife: 1.85, big: true });
   }
 
-  update(dt, gravity) {
+  update(dt, gravity, wind = 0) {
+    const removeSwap = (arr, i) => {
+      const last = arr.length - 1;
+      if (i !== last) arr[i] = arr[last];
+      arr.pop();
+    };
+
     for (let i = this.sparks.length - 1; i >= 0; i--) {
       const p = this.sparks[i];
       p.life -= dt;
       if (p.life <= 0) {
-        this.sparks.splice(i, 1);
+        removeSwap(this.sparks, i);
         continue;
       }
       p.vy += gravity * 0.42 * dt;
@@ -6108,9 +6785,10 @@ class ParticleSystem {
       const sm = this.smoke[i];
       sm.life -= dt;
       if (sm.life <= 0) {
-        this.smoke.splice(i, 1);
+        removeSwap(this.smoke, i);
         continue;
       }
+      sm.vx += wind * 0.25 * dt;
       sm.x += sm.vx * dt;
       sm.y += sm.vy * dt;
       sm.r += 16 * dt;
@@ -6125,7 +6803,7 @@ class ParticleSystem {
       const d = this.debris[i];
       d.life -= dt;
       if (d.life <= 0) {
-        this.debris.splice(i, 1);
+        removeSwap(this.debris, i);
         continue;
       }
       d.vy += gravity * 0.92 * dt;
@@ -6138,7 +6816,7 @@ class ParticleSystem {
       const r = this.rings[i];
       r.life -= dt;
       if (r.life <= 0) {
-        this.rings.splice(i, 1);
+        removeSwap(this.rings, i);
         continue;
       }
       const p = 1 - r.life / r.maxLife;
@@ -6147,7 +6825,42 @@ class ParticleSystem {
 
     for (let i = this.lightnings.length - 1; i >= 0; i--) {
       this.lightnings[i].life -= dt;
-      if (this.lightnings[i].life <= 0) this.lightnings.splice(i, 1);
+      if (this.lightnings[i].life <= 0) removeSwap(this.lightnings, i);
+    }
+
+    for (let i = this.canopies.length - 1; i >= 0; i--) {
+      const c = this.canopies[i];
+      c.life -= dt;
+      if (c.life <= 0) {
+        removeSwap(this.canopies, i);
+        continue;
+      }
+      c.vx += wind * 0.45 * dt;
+      c.vy = lerp(c.vy, -18, 1 - Math.exp(-dt * 2.5));
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      c.rot += c.vrot * dt;
+    }
+
+    for (let i = this.drainOrbs.length - 1; i >= 0; i--) {
+      const o = this.drainOrbs[i];
+      o.life -= dt;
+      if (o.life <= 0 || !o.target || !o.target.alive) {
+        removeSwap(this.drainOrbs, i);
+        continue;
+      }
+      const dx = o.target.x - o.x;
+      const dy = o.target.y - o.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      if (dist < 14) {
+        removeSwap(this.drainOrbs, i);
+        continue;
+      }
+      const steer = 1 - Math.exp(-dt * 9.5);
+      o.vx = lerp(o.vx, (dx / dist) * 520, steer);
+      o.vy = lerp(o.vy, (dy / dist) * 520, steer);
+      o.x += o.vx * dt;
+      o.y += o.vy * dt;
     }
 
     for (let i = this.texts.length - 1; i >= 0; i--) {
@@ -6185,7 +6898,8 @@ class BotAI {
 
   startTurn(neuron, game) {
     this.reset();
-    const diff = BOT_DIFFICULTIES[game.settings.botDifficulty] || BOT_DIFFICULTIES.tactician;
+    const diffKey = game._activeSetting ? game._activeSetting('botDifficulty') : game.settings.botDifficulty;
+    const diff = BOT_DIFFICULTIES[diffKey] || BOT_DIFFICULTIES.tactician;
     this.state = 'thinking';
     this.timer = diff.thinkMs / 1000;
     this.plan = null;
@@ -6196,7 +6910,8 @@ class BotAI {
     const input = { left: false, right: false, up: false, down: false, charging: false };
     if (!neuron || !neuron.alive || neuron.dying) return input;
 
-    const diff = BOT_DIFFICULTIES[game.settings.botDifficulty] || BOT_DIFFICULTIES.tactician;
+    const diffKey = game._activeSetting ? game._activeSetting('botDifficulty') : game.settings.botDifficulty;
+    const diff = BOT_DIFFICULTIES[diffKey] || BOT_DIFFICULTIES.tactician;
 
     if (this.state === 'thinking') {
       this.timer -= dt;
@@ -6209,8 +6924,9 @@ class BotAI {
         }
         // Optionally activate Overdrive on strong plans
         const team = game.teams[neuron.teamIndex];
+        const synOn = game._activeSetting ? game._activeSetting('synapseFeatures') : game.settings.synapseFeatures;
         if (
-          game.settings.synapseFeatures &&
+          synOn &&
           team.charge >= 100 &&
           !game.overdriveArmed &&
           this.plan.weaponId !== 'shotgun' &&
@@ -6265,10 +6981,18 @@ class BotAI {
         this.state = 'done';
         return input;
       }
-      if (this.plan.weaponId === 'airstrike') {
+      if (this.plan.weaponId === 'airstrike' || this.plan.weaponId === 'donkey') {
         this.timer -= dt;
         if (this.timer <= 0) {
           game.fireTargetWeapon(this.plan.targetX, this.plan.targetY);
+          this.state = 'done';
+        }
+        return input;
+      }
+      if (this.plan.weaponId === 'armageddon') {
+        this.timer -= dt;
+        if (this.timer <= 0) {
+          game.fireCurrentWeapon(1.0);
           this.state = 'done';
         }
         return input;
@@ -6369,6 +7093,40 @@ class BotAI {
     scoredTargets.sort((a, b) => b.priority - a.priority);
 
     const bestTarget = scoredTargets[0].target;
+
+    // 0. Use picked-up crate-only legendary weapons!
+    if (!forceWeapon && Math.random() < Math.max(0.45, diff.useSpecials)) {
+      if ((team.ammo.donkey || 0) > 0 && !game.terrain.isCavern) {
+        return {
+          weaponId: 'donkey',
+          targetX: bestTarget.x + this._botRand(-18, 18),
+          targetY: bestTarget.y,
+          walkDir: 0,
+          walkTime: 0,
+        };
+      }
+      if ((team.ammo.armageddon || 0) > 0 && !game.terrain.isCavern) {
+        return {
+          weaponId: 'armageddon',
+          angle: neuron.aimAngle,
+          power: 1,
+          walkDir: 0,
+          walkTime: 0,
+        };
+      }
+      if ((team.ammo.vampire_ray || 0) > 0 && scoredTargets[0].dist < 680) {
+        const ray = game.terrain.raycast(neuron.x, neuron.y - 4, bestTarget.x, bestTarget.y - 4, 3);
+        if (!ray.hit) {
+          return {
+            weaponId: 'vampire_ray',
+            angle: Math.atan2(bestTarget.y - neuron.y, bestTarget.x - neuron.x),
+            power: 1,
+            walkDir,
+            walkTime,
+          };
+        }
+      }
+    }
 
     // 1. Check direct line-of-sight for Shotgun (especially great at close/medium range)
     if (!forceWeapon || forceWeapon === 'shotgun') {
@@ -6582,7 +7340,7 @@ class BotAI {
 
 // ---- renderer.js ----
 // ============================================================================
-// NEUROMORPHIA: SYNAPSE WARS — Sleek Bioluminescent Neuron & 17-Weapon Renderer
+// NEUROMORPHIA: SYNAPSE WARS — Sleek Bioluminescent Neuron & 22-Action Renderer
 // ============================================================================
 
 class GameRenderer {
@@ -6593,6 +7351,13 @@ class GameRenderer {
     this.dpr = 1;
     this.viewW = 1280;
     this.viewH = 720;
+
+    // Cached gradients & reusable typed buffers for zero-GC 60 FPS rendering
+    this._bgGradCache = { key: '', grad: null };
+    this._rayGradCache = { key: '', grad: null };
+    this._waterGradCache = { key: '', grad: null };
+    this._wavePtsX = new Float32Array(256);
+    this._wavePtsY = new Float32Array(256);
 
     this.bgNodes = Array.from({ length: 36 }, () => ({
       x: Math.random() * WORLD_WIDTH,
@@ -6635,6 +7400,8 @@ class GameRenderer {
     this.dpr = highDpi ? Math.min(window.devicePixelRatio || 1, 2) : 1;
     this.canvas.width = Math.round(this.viewW * this.dpr);
     this.canvas.height = Math.round(this.viewH * this.dpr);
+    this._bgGradCache.key = '';
+    this._rayGradCache.key = '';
   }
 
   render(game, dt) {
@@ -6646,12 +7413,17 @@ class GameRenderer {
     ctx.save();
     ctx.scale(this.dpr, this.dpr);
 
-    // 1. Living Depth Background
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, this.viewH);
-    bgGrad.addColorStop(0, theme.bgTop);
-    bgGrad.addColorStop(0.55, theme.bgMid);
-    bgGrad.addColorStop(1, theme.bgBot);
-    ctx.fillStyle = bgGrad;
+    // 1. Living Depth Background (cached gradient)
+    const bgKey = `${theme.id}:${this.viewW}:${this.viewH}`;
+    if (this._bgGradCache.key !== bgKey) {
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, this.viewH);
+      bgGrad.addColorStop(0, theme.bgTop);
+      bgGrad.addColorStop(0.55, theme.bgMid);
+      bgGrad.addColorStop(1, theme.bgBot);
+      this._bgGradCache.key = bgKey;
+      this._bgGradCache.grad = bgGrad;
+    }
+    ctx.fillStyle = this._bgGradCache.grad;
     ctx.fillRect(0, 0, this.viewW, this.viewH);
 
     if (s.ambientWeb) {
@@ -6663,13 +7435,30 @@ class GameRenderer {
     const shakeX = s.shakeAndSlowmo ? cam.shakeX : 0;
     const shakeY = s.shakeAndSlowmo ? cam.shakeY : 0;
 
+    // Visible world bounds for viewport-clipped terrain & water blitting
+    const halfVisW = (this.viewW * 0.5) / cam.zoom + 64;
+    const halfVisH = (this.viewH * 0.5) / cam.zoom + 64;
+    const visLeft = cam.x - halfVisW;
+    const visRight = cam.x + halfVisW;
+    const visTop = cam.y - halfVisH;
+    const visBottom = cam.y + halfVisH;
+
     ctx.save();
     ctx.translate(this.viewW * 0.5 + shakeX, this.viewH * 0.5 + shakeY);
     ctx.scale(cam.zoom, cam.zoom);
     ctx.translate(-cam.x, -cam.y);
 
-    this._drawWindMotes(ctx, game, theme, dt);
-    ctx.drawImage(game.terrain.canvas, 0, 0);
+    this._drawWindMotes(ctx, game, theme, dt, visLeft, visRight);
+
+    // Viewport-clipped terrain blit (avoids drawing offscreen pixels when zoomed)
+    const sx = Math.max(0, Math.floor(visLeft));
+    const sy = Math.max(0, Math.floor(visTop));
+    const ex = Math.min(WORLD_WIDTH, Math.ceil(visRight));
+    const ey = Math.min(WORLD_HEIGHT, Math.ceil(visBottom));
+    if (ex > sx && ey > sy) {
+      ctx.drawImage(game.terrain.canvas, sx, sy, ex - sx, ey - sy, sx, sy, ex - sx, ey - sy);
+    }
+
     this._drawCraterEmbers(ctx, game.particles);
 
     if (s.synapseFeatures || game.isTraining) {
@@ -6681,7 +7470,7 @@ class GameRenderer {
     this._drawMines(ctx, game, s.glow);
     this._drawCrates(ctx, game, s.glow);
 
-    // Running Sheep Bio-Critters!
+    // Running Sheep & Mad Herd Chargers!
     this._drawSheeps(ctx, game, s.glow);
 
     const active = game.getActiveNeuron();
@@ -6700,7 +7489,7 @@ class GameRenderer {
       this._drawNeuron(ctx, n, n === active, game, s.glow);
     }
 
-    // Aiming Reticle, Degree Readout, Girder Preview & Portal-Aware Trajectory
+    // Aiming Reticle, Degree Readout, Girder/Monolith Preview & Portal-Aware Trajectory
     if (active && active.alive && !active.dying && (game.phase === 'aiming' || game.phase === 'charging')) {
       const canShow = game.isLocalHumanTurn();
       if (canShow || game.phase === 'charging') {
@@ -6709,11 +7498,30 @@ class GameRenderer {
     }
 
     this._drawProjectiles(ctx, game, s.glow);
+    this._drawMonoliths(ctx, game, s.glow);
     this._drawParticles(ctx, game.particles, s.glow);
-    this._drawWater(ctx, game, theme, s.waterDetail, dt);
+    this._drawWater(ctx, game, theme, s.waterDetail, dt, visLeft, visRight);
     this._drawFloatingTexts(ctx, game.particles);
 
     ctx.restore();
+
+    if (game.armageddonFlash > 0) {
+      const intensity = clamp(game.armageddonFlash / 2.8, 0, 1);
+      const pulse = (0.18 + Math.sin(this.time * 10) * 0.06) * intensity;
+      const armGrad = ctx.createRadialGradient(
+        this.viewW * 0.5,
+        this.viewH * 0.35,
+        this.viewW * 0.16,
+        this.viewW * 0.5,
+        this.viewH * 0.5,
+        this.viewW * 0.7
+      );
+      armGrad.addColorStop(0, 'rgba(249, 115, 22, 0)');
+      armGrad.addColorStop(0.7, `rgba(234, 88, 12, ${pulse * 0.7})`);
+      armGrad.addColorStop(1, `rgba(220, 38, 38, ${pulse})`);
+      ctx.fillStyle = armGrad;
+      ctx.fillRect(0, 0, this.viewW, this.viewH);
+    }
 
     if (game.overdriveArmed) {
       const pulse = 0.14 + Math.sin(this.time * 7) * 0.05;
@@ -6738,10 +7546,15 @@ class GameRenderer {
   _drawDistantCorticalSilhouettes(ctx, game, theme) {
     const cam = game.camera;
     ctx.save();
-    const rayGrad = ctx.createLinearGradient(this.viewW * 0.25, 0, this.viewW * 0.55, this.viewH);
-    rayGrad.addColorStop(0, theme.light ? 'rgba(255,255,255,0.22)' : 'rgba(110, 235, 235, 0.05)');
-    rayGrad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = rayGrad;
+    const rayKey = `${theme.id}:${this.viewW}:${this.viewH}`;
+    if (this._rayGradCache.key !== rayKey) {
+      const rayGrad = ctx.createLinearGradient(this.viewW * 0.25, 0, this.viewW * 0.55, this.viewH);
+      rayGrad.addColorStop(0, theme.light ? 'rgba(255,255,255,0.22)' : 'rgba(110, 235, 235, 0.05)');
+      rayGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      this._rayGradCache.key = rayKey;
+      this._rayGradCache.grad = rayGrad;
+    }
+    ctx.fillStyle = this._rayGradCache.grad;
     ctx.beginPath();
     ctx.moveTo(this.viewW * 0.12, 0);
     ctx.lineTo(this.viewW * 0.42, 0);
@@ -6754,12 +7567,12 @@ class GameRenderer {
       { depth: 0.18, yBase: this.viewH * 0.66, amp: 52, freq: 0.0055, alpha: theme.light ? 0.14 : 0.22 },
       { depth: 0.32, yBase: this.viewH * 0.76, amp: 42, freq: 0.0082, alpha: theme.light ? 0.18 : 0.28 },
     ];
+    ctx.fillStyle = theme.tissueCore;
     for (const L of layers) {
-      ctx.fillStyle = theme.tissueCore;
       ctx.globalAlpha = L.alpha;
       ctx.beginPath();
       ctx.moveTo(0, this.viewH);
-      for (let x = 0; x <= this.viewW + 40; x += 32) {
+      for (let x = 0; x <= this.viewW + 40; x += 36) {
         const wx = x + cam.x * L.depth;
         const y =
           L.yBase +
@@ -6776,62 +7589,107 @@ class GameRenderer {
 
   _drawAmbientWeb(ctx, game, theme, dt) {
     const cam = game.camera;
+    const halfW = this.viewW * 0.5;
+    const halfH = this.viewH * 0.5;
     ctx.save();
+
+    // Batched edges in a single stroke path (~120x fewer draw calls!)
     ctx.strokeStyle = theme.ambientWeb;
     ctx.lineWidth = 1.1;
-
-    for (const edge of this.bgEdges) {
+    ctx.beginPath();
+    for (let i = 0; i < this.bgEdges.length; i++) {
+      const edge = this.bgEdges[i];
       edge.pulseT = (edge.pulseT + dt * edge.speed) % 1;
-      const ax = (edge.a.x - cam.x) * edge.a.depth + this.viewW * 0.5;
-      const ay = (edge.a.y - cam.y) * edge.a.depth + this.viewH * 0.5;
-      const bx = (edge.b.x - cam.x) * edge.b.depth + this.viewW * 0.5;
-      const by = (edge.b.y - cam.y) * edge.b.depth + this.viewH * 0.5;
-      ctx.beginPath();
+      const ax = (edge.a.x - cam.x) * edge.a.depth + halfW;
+      const ay = (edge.a.y - cam.y) * edge.a.depth + halfH;
+      const bx = (edge.b.x - cam.x) * edge.b.depth + halfW;
+      const by = (edge.b.y - cam.y) * edge.b.depth + halfH;
       ctx.moveTo(ax, ay);
       ctx.lineTo(bx, by);
-      ctx.stroke();
+    }
+    ctx.stroke();
 
-      const px = lerp(ax, bx, edge.pulseT);
-      const py = lerp(ay, by, edge.pulseT);
-      ctx.fillStyle = theme.ambientPulse;
-      ctx.beginPath();
+    // Batched edge pulses in a single fill path
+    ctx.fillStyle = theme.ambientPulse;
+    ctx.beginPath();
+    for (let i = 0; i < this.bgEdges.length; i++) {
+      const edge = this.bgEdges[i];
+      const ax = (edge.a.x - cam.x) * edge.a.depth + halfW;
+      const ay = (edge.a.y - cam.y) * edge.a.depth + halfH;
+      const bx = (edge.b.x - cam.x) * edge.b.depth + halfW;
+      const by = (edge.b.y - cam.y) * edge.b.depth + halfH;
+      const px = ax + (bx - ax) * edge.pulseT;
+      const py = ay + (by - ay) * edge.pulseT;
+      ctx.moveTo(px + 2.0, py);
       ctx.arc(px, py, 2.0, 0, Math.PI * 2);
-      ctx.fill();
     }
+    ctx.fill();
 
-    for (const node of this.bgNodes) {
-      const nx = (node.x - cam.x) * node.depth + this.viewW * 0.5;
-      const ny = (node.y - cam.y) * node.depth + this.viewH * 0.5;
-      const glowR = node.r * (0.9 + Math.sin(this.time * 1.6 + node.phase) * 0.25);
-      ctx.fillStyle = theme.ambientWeb;
-      ctx.beginPath();
-      ctx.arc(nx, ny, glowR * 2.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = theme.ambientPulse;
-      ctx.beginPath();
-      ctx.arc(nx, ny, glowR * 0.65, 0, Math.PI * 2);
-      ctx.fill();
+    // Batched outer halos + inner cores for ambient nodes
+    ctx.fillStyle = theme.ambientWeb;
+    ctx.beginPath();
+    for (let i = 0; i < this.bgNodes.length; i++) {
+      const node = this.bgNodes[i];
+      const nx = (node.x - cam.x) * node.depth + halfW;
+      const ny = (node.y - cam.y) * node.depth + halfH;
+      const glowR = node.r * (0.9 + Math.sin(this.time * 1.6 + node.phase) * 0.25) * 2.2;
+      ctx.moveTo(nx + glowR, ny);
+      ctx.arc(nx, ny, glowR, 0, Math.PI * 2);
     }
+    ctx.fill();
+
+    ctx.fillStyle = theme.ambientPulse;
+    ctx.beginPath();
+    for (let i = 0; i < this.bgNodes.length; i++) {
+      const node = this.bgNodes[i];
+      const nx = (node.x - cam.x) * node.depth + halfW;
+      const ny = (node.y - cam.y) * node.depth + halfH;
+      const coreR = node.r * (0.9 + Math.sin(this.time * 1.6 + node.phase) * 0.25) * 0.65;
+      ctx.moveTo(nx + coreR, ny);
+      ctx.arc(nx, ny, coreR, 0, Math.PI * 2);
+    }
+    ctx.fill();
     ctx.restore();
   }
 
-  _drawWindMotes(ctx, game, theme, dt) {
-    const count = Math.max(12, Math.floor(this.windMotes.length * clamp(game.settings.particlesMult, 0.3, 1.4)));
-    ctx.save();
-    ctx.fillStyle = theme.windParticle;
-    for (let i = 0; i < count && i < this.windMotes.length; i++) {
+  _drawWindMotes(ctx, game, theme, dt, visLeft = -100, visRight = WORLD_WIDTH + 100) {
+    const count = Math.min(
+      this.windMotes.length,
+      Math.max(12, Math.floor(this.windMotes.length * clamp(game.settings.particlesMult, 0.3, 1.4)))
+    );
+    const wl = game.visualWaterLevel ?? game.waterLevel;
+    for (let i = 0; i < count; i++) {
       const m = this.windMotes[i];
       m.x += (game.wind * 0.48 + Math.sin(this.time + m.phase) * 8) * dt;
       m.y += (Math.cos(this.time * 0.9 + m.phase) * 10 - 3) * dt;
       if (m.x < 0) m.x += WORLD_WIDTH;
       if (m.x > WORLD_WIDTH) m.x -= WORLD_WIDTH;
-      if (m.y < 30) m.y = game.waterLevel - 40;
-      if (m.y > game.waterLevel - 20) m.y = 40;
-      ctx.globalAlpha = m.alpha;
-      ctx.beginPath();
-      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
-      ctx.fill();
+      if (m.y < 30) m.y = wl - 40;
+      if (m.y > wl - 20) m.y = 40;
     }
+
+    // Two batched alpha passes instead of 64 separate fill calls
+    ctx.save();
+    ctx.fillStyle = theme.windParticle;
+    ctx.globalAlpha = 0.28;
+    ctx.beginPath();
+    for (let i = 0; i < count; i++) {
+      const m = this.windMotes[i];
+      if (m.alpha >= 0.42 || m.x < visLeft || m.x > visRight) continue;
+      ctx.moveTo(m.x + m.r, m.y);
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+    }
+    ctx.fill();
+
+    ctx.globalAlpha = 0.54;
+    ctx.beginPath();
+    for (let i = 0; i < count; i++) {
+      const m = this.windMotes[i];
+      if (m.alpha < 0.42 || m.x < visLeft || m.x > visRight) continue;
+      ctx.moveTo(m.x + m.r, m.y);
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+    }
+    ctx.fill();
     ctx.restore();
   }
 
@@ -6985,56 +7843,116 @@ class GameRenderer {
     ctx.save();
     for (const sh of game.sheeps) {
       if (!sh.alive) continue;
+      const isCharger = sh.variant === 'charger';
       ctx.save();
       ctx.translate(sh.x, sh.y);
       ctx.scale(sh.dir, 1);
 
-      if (glow) {
-        ctx.fillStyle = 'rgba(240, 171, 252, 0.3)';
+      if (isCharger) {
+        // Mad Herd Electric Bio-Charger (rapid horned synaptic bull!)
+        if (glow) {
+          ctx.fillStyle = 'rgba(56, 242, 216, 0.34)';
+          ctx.beginPath();
+          ctx.arc(0, 0, 24, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const bounce = Math.abs(Math.sin(sh.phase)) * 2.8;
+        // Sleek muscular electric capsule body
+        const bGrad = ctx.createLinearGradient(-10, -8, 12, 8);
+        bGrad.addColorStop(0, '#0f2938');
+        bGrad.addColorStop(0.55, '#14b8a6');
+        bGrad.addColorStop(1, '#38f2d8');
+        ctx.fillStyle = bGrad;
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1.7;
         ctx.beginPath();
-        ctx.arc(0, 0, 22, 0, Math.PI * 2);
+        ctx.ellipse(0, -1 - bounce, 11.5, 7.6, -0.08, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
+
+        // Crackling dorsal surge ridge
+        ctx.strokeStyle = '#ecfeff';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-8, -6 - bounce);
+        ctx.lineTo(-3, -10 - bounce);
+        ctx.lineTo(1, -7 - bounce);
+        ctx.lineTo(6, -11 - bounce);
+        ctx.stroke();
+
+        // Glowing forward-swept energy horns!
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(8, -4 - bounce);
+        ctx.quadraticCurveTo(15, -10 - bounce, 17, -4 - bounce);
+        ctx.stroke();
+
+        // Fierce glowing eye
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(7.5, -2.5 - bounce, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rapid energetic charging strides
+        ctx.strokeStyle = '#38f2d8';
+        ctx.lineWidth = 2.3;
+        const leg = Math.sin(sh.phase) * 5.2;
+        ctx.beginPath();
+        ctx.moveTo(-5, 5);
+        ctx.lineTo(-5 + leg, 11.5);
+        ctx.moveTo(5, 5);
+        ctx.lineTo(5 - leg, 11.5);
+        ctx.stroke();
+      } else {
+        if (glow) {
+          ctx.fillStyle = 'rgba(240, 171, 252, 0.3)';
+          ctx.beginPath();
+          ctx.arc(0, 0, 22, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Cute glowing cloud-like Bio-Sheep body
+        ctx.fillStyle = '#fdf4ff';
+        ctx.strokeStyle = '#e879f9';
+        ctx.lineWidth = 1.8;
+        const bounce = Math.abs(Math.sin(sh.phase)) * 2.5;
+        ctx.beginPath();
+        ctx.arc(-4, -bounce, 7.5, 0, Math.PI * 2);
+        ctx.arc(3, -1 - bounce, 7.5, 0, Math.PI * 2);
+        ctx.arc(0, -5 - bounce, 6.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Tiny sleek face & ears
+        ctx.fillStyle = '#1e1b4b';
+        ctx.beginPath();
+        ctx.ellipse(9, -2 - bounce, 5.2, 4.5, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(10.5, -3.2 - bounce, 1.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Little running pads
+        ctx.strokeStyle = '#f0abfc';
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+        const leg = Math.sin(sh.phase) * 4;
+        ctx.beginPath();
+        ctx.moveTo(-4, 6);
+        ctx.lineTo(-4 + leg, 11);
+        ctx.moveTo(4, 6);
+        ctx.lineTo(4 - leg, 11);
+        ctx.stroke();
       }
-
-      // Cute glowing cloud-like Bio-Sheep body
-      ctx.fillStyle = '#fdf4ff';
-      ctx.strokeStyle = '#e879f9';
-      ctx.lineWidth = 1.8;
-      const bounce = Math.abs(Math.sin(sh.phase)) * 2.5;
-      ctx.beginPath();
-      ctx.arc(-4, -bounce, 7.5, 0, Math.PI * 2);
-      ctx.arc(3, -1 - bounce, 7.5, 0, Math.PI * 2);
-      ctx.arc(0, -5 - bounce, 6.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Tiny sleek face & ears
-      ctx.fillStyle = '#1e1b4b';
-      ctx.beginPath();
-      ctx.ellipse(9, -2 - bounce, 5.2, 4.5, 0.15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(10.5, -3.2 - bounce, 1.4, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Little running pads
-      ctx.strokeStyle = '#f0abfc';
-      ctx.lineWidth = 2.2;
-      ctx.lineCap = 'round';
-      const leg = Math.sin(sh.phase) * 4;
-      ctx.beginPath();
-      ctx.moveTo(-4, 6);
-      ctx.lineTo(-4 + leg, 11);
-      ctx.moveTo(4, 6);
-      ctx.lineTo(4 - leg, 11);
-      ctx.stroke();
 
       ctx.restore();
 
       ctx.font = '800 10.5px ui-monospace, monospace';
       ctx.textAlign = 'center';
-      ctx.fillStyle = sh.fuse < 1.5 ? '#ff786e' : '#f0abfc';
+      ctx.fillStyle = sh.fuse < 1.5 ? '#ff786e' : isCharger ? '#38f2d8' : '#f0abfc';
       ctx.fillText(Math.ceil(sh.fuse).toString(), sh.x, sh.y - 18);
     }
     ctx.restore();
@@ -7193,15 +8111,17 @@ class GameRenderer {
       const sway = c.parachuting ? Math.sin(c.bob) * 0.14 : 0;
       const cx = c.x;
       const cy = c.y + (c.parachuting ? Math.sin(c.bob * 1.4) * 2.5 : 0);
-      const col = c.kind === 'medkit' ? '#4ade80' : c.kind === 'overdrive' ? '#fef08a' : '#67e8f9';
+      const isWeapon = c.kind === 'weapon';
+      const col = c.kind === 'medkit' ? '#4ade80' : c.kind === 'overdrive' ? '#fef08a' : '#f59e0b';
+      const accentCol = isWeapon ? '#fef08a' : col;
 
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(sway);
 
       if (c.parachuting) {
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
-        ctx.lineWidth = 1.1;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
+        ctx.lineWidth = 1.15;
         ctx.beginPath();
         ctx.moveTo(-9, -9);
         ctx.lineTo(-19, -30);
@@ -7214,21 +8134,36 @@ class GameRenderer {
         const canopyG = ctx.createRadialGradient(0, -34, 2, 0, -30, 22);
         canopyG.addColorStop(0, '#ffffff');
         canopyG.addColorStop(0.5, col);
-        canopyG.addColorStop(1, 'rgba(0,0,0,0.15)');
+        canopyG.addColorStop(1, 'rgba(0,0,0,0.18)');
         ctx.fillStyle = canopyG;
-        ctx.globalAlpha = 0.62;
+        ctx.globalAlpha = 0.7;
         ctx.beginPath();
         ctx.arc(0, -30, 20, Math.PI, 0);
         ctx.closePath();
         ctx.fill();
         ctx.globalAlpha = 1;
-        ctx.strokeStyle = col;
+        ctx.strokeStyle = accentCol;
         ctx.lineWidth = 1.6;
         ctx.stroke();
+
+        // Subtle animated ✂️ cut-chute hint pill above canopy
+        const badgeY = -58 + Math.sin(this.time * 5 + c.bob) * 2.2;
+        ctx.fillStyle = 'rgba(6, 16, 24, 0.78)';
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.65)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.roundRect(-17, badgeY - 9, 34, 16, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = '700 9.5px ui-monospace, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText('✂️ K', 0, badgeY - 0.5);
       } else {
         const beamG = ctx.createLinearGradient(0, -48, 0, 10);
         beamG.addColorStop(0, 'rgba(0,0,0,0)');
-        beamG.addColorStop(1, `${col}33`);
+        beamG.addColorStop(1, `${col}38`);
         ctx.fillStyle = beamG;
         ctx.fillRect(-10, -48, 20, 58);
 
@@ -7240,31 +8175,39 @@ class GameRenderer {
 
       if (glow) {
         ctx.fillStyle = col;
-        ctx.globalAlpha = 0.22;
+        ctx.globalAlpha = isWeapon ? 0.28 : 0.22;
         ctx.beginPath();
-        ctx.arc(0, 0, 20, 0, Math.PI * 2);
+        ctx.arc(0, 0, isWeapon ? 23 : 20, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 1;
       }
 
       const podG = ctx.createLinearGradient(-12, -12, 12, 12);
-      podG.addColorStop(0, '#1e3444');
+      podG.addColorStop(0, isWeapon ? '#2b2214' : '#1e3444');
       podG.addColorStop(1, '#09151e');
       ctx.fillStyle = podG;
       ctx.strokeStyle = col;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = isWeapon ? 2.2 : 2;
       ctx.beginPath();
       ctx.roundRect(-12, -12, 24, 24, 6);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = col;
+      if (isWeapon) {
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.55)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(-9, -9, 18, 18, 4);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = accentCol;
       ctx.fillRect(-11, -11, 4, 2);
       ctx.fillRect(7, -11, 4, 2);
       ctx.fillRect(-11, 9, 4, 2);
       ctx.fillRect(7, 9, 4, 2);
 
-      ctx.fillStyle = col;
+      ctx.fillStyle = accentCol;
       ctx.font = '800 13px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -7374,7 +8317,10 @@ class GameRenderer {
 
     let idleTilt = 0;
     let idleBobY = Math.sin(n.breathPhase * 0.8) * 1.1;
-    if (n.idleAction === 'nibbling') {
+    if (n.skidding && !n.dying) {
+      idleTilt = -Math.sign(n.vx || n.facing) * 0.28;
+      idleBobY = 1.6;
+    } else if (n.idleAction === 'nibbling') {
       idleTilt = n.facing * (0.34 + Math.sin(n.idlePhase * 12) * 0.1);
       idleBobY = 2.6 + Math.abs(Math.sin(n.idlePhase * 12)) * 1.6;
     } else if (n.idleAction === 'thinking') {
@@ -7788,6 +8734,22 @@ class GameRenderer {
       ctx.beginPath();
       ctx.arc(25, 0, 3.2, 0, Math.PI * 2);
       ctx.fill();
+    } else if (weaponId === 'vampire_ray') {
+      // Sleek crimson-violet bio-siphon emitter
+      ctx.fillStyle = '#1c0c1b';
+      ctx.strokeStyle = '#ec4899';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(5, -4, 19, 8, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f472b6';
+      ctx.beginPath();
+      ctx.moveTo(23, -5.5);
+      ctx.lineTo(29, 0);
+      ctx.lineTo(23, 5.5);
+      ctx.closePath();
+      ctx.fill();
     } else if (weaponId === 'shotgun') {
       ctx.fillStyle = '#1c2b36';
       ctx.strokeStyle = w.color;
@@ -7827,9 +8789,10 @@ class GameRenderer {
       weaponId === 'grenade' ||
       weaponId === 'cluster' ||
       weaponId === 'banana' ||
-      weaponId === 'supernova'
+      weaponId === 'supernova' ||
+      weaponId === 'armageddon'
     ) {
-      const r = weaponId === 'supernova' ? 6.2 : 5.0;
+      const r = weaponId === 'supernova' || weaponId === 'armageddon' ? 6.2 : 5.0;
       ctx.fillStyle = w.color;
       ctx.beginPath();
       ctx.arc(15, 0, r, 0, Math.PI * 2);
@@ -7855,8 +8818,18 @@ class GameRenderer {
     const w = WEAPON_BY_ID[game.selectedWeaponId];
     if (!w) return;
 
-    // Map-tap placement preview for Air Strike, Teleport, Homing target, or Girder!
-    if (w.category === 'target' || w.category === 'teleport' || w.category === 'girder') {
+    // Skip Go & Armageddon need no directional crosshair
+    if (w.category === 'skip' || w.category === 'armageddon') {
+      return;
+    }
+
+    // Map-tap placement preview for Air Strike, Teleport, Girder, or Titanium Monolith!
+    if (
+      w.category === 'target' ||
+      w.category === 'teleport' ||
+      w.category === 'girder' ||
+      w.category === 'donkey'
+    ) {
       if (showReticle && game.mouseWorld) {
         const mx = game.mouseWorld.x;
         const my = game.mouseWorld.y;
@@ -7873,6 +8846,39 @@ class GameRenderer {
           ctx.fill();
           ctx.stroke();
           ctx.setLineDash([]);
+        } else if (w.category === 'donkey') {
+          // Vertical golden monolith drop corridor
+          const colGrad = ctx.createLinearGradient(mx, 0, mx, Math.max(my, 120));
+          colGrad.addColorStop(0, 'rgba(245, 158, 11, 0.06)');
+          colGrad.addColorStop(1, 'rgba(245, 158, 11, 0.28)');
+          ctx.fillStyle = colGrad;
+          ctx.fillRect(mx - 24, 0, 48, my + 24);
+
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([7, 5]);
+          ctx.beginPath();
+          ctx.moveTo(mx - 24, 0);
+          ctx.lineTo(mx - 24, my + 20);
+          ctx.moveTo(mx + 24, 0);
+          ctx.lineTo(mx + 24, my + 20);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Descending chevron pulse
+          const cy = ((this.time * 130) % Math.max(80, my));
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(mx - 12, cy - 8);
+          ctx.lineTo(mx, cy + 4);
+          ctx.lineTo(mx + 12, cy - 8);
+          ctx.stroke();
+
+          ctx.font = '800 11px ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#fef08a';
+          ctx.fillText('🗿 СБРОС МОНОЛИТА', mx, Math.max(24, my - 26));
         } else {
           ctx.strokeStyle = w.color;
           ctx.lineWidth = 2.2;
@@ -7887,8 +8893,41 @@ class GameRenderer {
             ctx.moveTo(mx, 0);
             ctx.lineTo(mx, my);
             ctx.stroke();
+            // Directional Air Strike sweep indicator matching neuron facing!
+            const dir = n.facing >= 0 ? 1 : -1;
+            ctx.strokeStyle = w.color;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.moveTo(mx - dir * 32, my - 34);
+            ctx.lineTo(mx + dir * 32, my - 34);
+            ctx.lineTo(mx + dir * 22, my - 41);
+            ctx.moveTo(mx + dir * 32, my - 34);
+            ctx.lineTo(mx + dir * 22, my - 27);
+            ctx.stroke();
           }
         }
+        ctx.restore();
+      }
+      return;
+    }
+
+    // Mad Herd / Sheep directional indicator
+    if (w.category === 'sheep' || w.category === 'mad_herd') {
+      if (showReticle) {
+        ctx.save();
+        const dir = n.facing >= 0 ? 1 : -1;
+        const ax = n.x + dir * 34;
+        const ay = n.y - 2;
+        ctx.strokeStyle = w.color;
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(ax + dir * 26, ay);
+        ctx.lineTo(ax + dir * 18, ay - 7);
+        ctx.moveTo(ax + dir * 26, ay);
+        ctx.lineTo(ax + dir * 18, ay + 7);
+        ctx.stroke();
         ctx.restore();
       }
       return;
@@ -7945,10 +8984,11 @@ class GameRenderer {
     }
 
     const aid = game.settings.trajectoryAid;
-    if (showReticle && aid !== 'off' && (w.chargeable || w.category === 'hitscan')) {
-      if (w.category === 'hitscan') {
-        const endX = n.x + Math.cos(n.aimAngle) * 280;
-        const endY = n.y + Math.sin(n.aimAngle) * 280;
+    if (showReticle && aid !== 'off' && (w.chargeable || w.category === 'hitscan' || w.category === 'vampire')) {
+      if (w.category === 'hitscan' || w.category === 'vampire') {
+        const rayRange = w.category === 'vampire' ? 760 : 280;
+        const endX = n.x + Math.cos(n.aimAngle) * rayRange;
+        const endY = n.y + Math.sin(n.aimAngle) * rayRange;
         const hit = game.terrain.raycast(
           n.x + Math.cos(n.aimAngle) * 18,
           n.y + Math.sin(n.aimAngle) * 18,
@@ -7956,8 +8996,8 @@ class GameRenderer {
           endY,
           3
         );
-        ctx.strokeStyle = `${w.color}88`;
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = `${w.color}99`;
+        ctx.lineWidth = w.category === 'vampire' ? 2.1 : 1.5;
         ctx.setLineDash([4, 6]);
         ctx.beginPath();
         ctx.moveTo(n.x + Math.cos(n.aimAngle) * 18, n.y + Math.sin(n.aimAngle) * 18);
@@ -8119,6 +9159,31 @@ class GameRenderer {
         ctx.beginPath();
         ctx.arc(5.5, 0, 2.2, 0, Math.PI * 2);
         ctx.fill();
+      } else if (p.type === 'armageddon') {
+        // Blazing Neuro-Armageddon plasma meteor!
+        const tailLen = 18 + Math.sin(this.time * 40 + p.x) * 6;
+        const mGrad = ctx.createLinearGradient(8, 0, -tailLen, 0);
+        mGrad.addColorStop(0, '#ffffff');
+        mGrad.addColorStop(0.35, '#fef08a');
+        mGrad.addColorStop(0.7, '#f97316');
+        mGrad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+        ctx.fillStyle = mGrad;
+        ctx.beginPath();
+        ctx.moveTo(6, -p.radius * 0.9);
+        ctx.lineTo(-tailLen, 0);
+        ctx.lineTo(6, p.radius * 0.9);
+        ctx.closePath();
+        ctx.fill();
+
+        const coreG = ctx.createRadialGradient(1, -1, 1, 0, 0, p.radius + 2);
+        coreG.addColorStop(0, '#ffffff');
+        coreG.addColorStop(0.45, '#fef08a');
+        coreG.addColorStop(0.85, '#f97316');
+        coreG.addColorStop(1, '#b91c1c');
+        ctx.fillStyle = coreG;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius + 1.5, 0, Math.PI * 2);
+        ctx.fill();
       } else if (p.type === 'banana' || p.type === 'subbanana') {
         // Golden Banana Bomb Crescent!
         ctx.fillStyle = '#facc15';
@@ -8190,6 +9255,106 @@ class GameRenderer {
     ctx.restore();
   }
 
+  _drawMonoliths(ctx, game, glow) {
+    if (!game.monoliths || game.monoliths.length === 0) return;
+    ctx.save();
+    for (const m of game.monoliths) {
+      if (!m.alive) continue;
+      ctx.save();
+      ctx.translate(m.x, m.y);
+
+      // Vertical golden speed streaks when plummeting fast
+      if (m.vy > 140) {
+        const streakLen = clamp(m.vy * 0.12, 24, 96);
+        const sGrad = ctx.createLinearGradient(0, -28, 0, -28 - streakLen);
+        sGrad.addColorStop(0, 'rgba(254, 240, 138, 0.7)');
+        sGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.strokeStyle = sGrad;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-18, -24);
+        ctx.lineTo(-18, -24 - streakLen * 0.85);
+        ctx.moveTo(0, -30);
+        ctx.lineTo(0, -30 - streakLen);
+        ctx.moveTo(18, -24);
+        ctx.lineTo(18, -24 - streakLen * 0.85);
+        ctx.stroke();
+      }
+
+      if (glow) {
+        const mg = ctx.createRadialGradient(0, 0, 8, 0, 0, 52);
+        mg.addColorStop(0, 'rgba(251, 191, 36, 0.55)');
+        mg.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.fillStyle = mg;
+        ctx.beginPath();
+        ctx.arc(0, 0, 52, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Sculpted Titanium-Obsidian Crystalline Obelisk
+      const bodyGrad = ctx.createLinearGradient(-24, -28, 24, 28);
+      bodyGrad.addColorStop(0, '#334155');
+      bodyGrad.addColorStop(0.45, '#1e293b');
+      bodyGrad.addColorStop(1, '#0b1120');
+      ctx.fillStyle = bodyGrad;
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-17, -28);
+      ctx.lineTo(17, -28);
+      ctx.lineTo(24, -14);
+      ctx.lineTo(22, 24);
+      ctx.lineTo(13, 28);
+      ctx.lineTo(-13, 28);
+      ctx.lineTo(-22, 24);
+      ctx.lineTo(-24, -14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner chamfer bevel highlight
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-13, -23);
+      ctx.lineTo(13, -23);
+      ctx.lineTo(18, -12);
+      ctx.lineTo(16, 20);
+      ctx.lineTo(-16, 20);
+      ctx.lineTo(-18, -12);
+      ctx.closePath();
+      ctx.stroke();
+
+      // Glowing neural monolith rune sigil
+      const runePulse = 0.72 + Math.sin(this.time * 12) * 0.28;
+      ctx.strokeStyle = '#fef08a';
+      ctx.globalAlpha = runePulse;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(0, -16);
+      ctx.lineTo(10, -2);
+      ctx.lineTo(0, 12);
+      ctx.lineTo(-10, -2);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.arc(0, -2, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Remaining slam pips across bottom rim
+      const pips = Math.max(0, m.bouncesLeft);
+      for (let i = 0; i < 5; i++) {
+        ctx.fillStyle = i < pips ? '#fef08a' : 'rgba(255,255,255,0.2)';
+        ctx.fillRect(-12 + i * 5.2, 21, 3.6, 3.2);
+      }
+
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   _drawParticles(ctx, ps, glow) {
     ctx.save();
 
@@ -8199,6 +9364,38 @@ class GameRenderer {
       ctx.beginPath();
       ctx.arc(sm.x, sm.y, sm.r, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Detached floating parachute canopies after parachute cut!
+    if (ps.canopies && ps.canopies.length > 0) {
+      for (const c of ps.canopies) {
+        const a = clamp(c.life / c.maxLife, 0, 1);
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.rot);
+        ctx.globalAlpha = a * 0.85;
+        ctx.fillStyle = c.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, 18, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+        // Dangling cut cords
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-14, 0);
+        ctx.lineTo(-10, 11);
+        ctx.moveTo(0, 0);
+        ctx.lineTo(2, 12);
+        ctx.moveTo(14, 0);
+        ctx.lineTo(9, 11);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
     }
 
     for (const r of ps.rings) {
@@ -8231,6 +9428,29 @@ class GameRenderer {
       ctx.fill();
     }
 
+    // Glowing Vampire Ray life-drain siphon orbs!
+    if (ps.drainOrbs && ps.drainOrbs.length > 0) {
+      for (const o of ps.drainOrbs) {
+        const a = clamp(o.life / o.maxLife, 0, 1);
+        ctx.globalAlpha = a;
+        if (glow) {
+          ctx.fillStyle = 'rgba(236, 72, 153, 0.36)';
+          ctx.beginPath();
+          ctx.arc(o.x, o.y, 10, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = o.color;
+        ctx.beginPath();
+        ctx.arc(o.x, o.y, 4.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(o.x - 1, o.y - 1, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
     for (const l of ps.lightnings) {
       const a = clamp(l.life / l.maxLife, 0, 1);
       ctx.globalAlpha = a;
@@ -8251,77 +9471,112 @@ class GameRenderer {
     ctx.restore();
   }
 
-  _drawWater(ctx, game, theme, detailed, dt) {
-    const wl = game.waterLevel;
+  _drawWater(ctx, game, theme, detailed, dt, visLeft = -200, visRight = WORLD_WIDTH + 200) {
+    const wl = Number.isFinite(game.visualWaterLevel) ? game.visualWaterLevel : game.waterLevel;
+    const minX = Math.max(-220, Math.floor(visLeft / 26) * 26 - 52);
+    const maxX = Math.min(WORLD_WIDTH + 220, Math.ceil(visRight / 26) * 26 + 52);
     ctx.save();
 
     if (detailed) {
       ctx.beginPath();
-      ctx.moveTo(-200, WORLD_HEIGHT + 300);
-      for (let x = -200; x <= WORLD_WIDTH + 200; x += 38) {
+      ctx.moveTo(minX, WORLD_HEIGHT + 300);
+      for (let x = minX; x <= maxX; x += 38) {
         const y = wl - 3.5 + Math.sin(x * 0.014 - this.time * 2.1) * 5.5;
         ctx.lineTo(x, y);
       }
-      ctx.lineTo(WORLD_WIDTH + 200, WORLD_HEIGHT + 300);
+      ctx.lineTo(maxX, WORLD_HEIGHT + 300);
       ctx.closePath();
       ctx.fillStyle = theme.waterTop;
       ctx.fill();
     }
 
-    ctx.beginPath();
-    ctx.moveTo(-200, WORLD_HEIGHT + 300);
-    for (let x = -200; x <= WORLD_WIDTH + 200; x += 26) {
+    // Single-pass visible-viewport wave height table (reused for body fill & foam crest!)
+    let count = 0;
+    const step = 26;
+    for (let x = minX; x <= maxX && count < 255; x += step) {
       const wave =
         Math.sin(x * 0.019 + this.time * 2.8) * 5 +
         Math.cos(x * 0.008 - this.time * 1.4) * 3;
-      ctx.lineTo(x, wl + wave);
+      this._wavePtsX[count] = x;
+      this._wavePtsY[count] = wl + wave;
+      count++;
     }
-    ctx.lineTo(WORLD_WIDTH + 200, WORLD_HEIGHT + 300);
+    if (count < 2) {
+      ctx.restore();
+      return;
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(this._wavePtsX[0], WORLD_HEIGHT + 300);
+    for (let i = 0; i < count; i++) {
+      ctx.lineTo(this._wavePtsX[i], this._wavePtsY[i]);
+    }
+    ctx.lineTo(this._wavePtsX[count - 1], WORLD_HEIGHT + 300);
     ctx.closePath();
 
-    const wGrad = ctx.createLinearGradient(0, wl, 0, WORLD_HEIGHT + 160);
-    wGrad.addColorStop(0, theme.waterTop);
-    wGrad.addColorStop(0.28, theme.waterMid);
-    wGrad.addColorStop(1, theme.waterDeep);
-    ctx.fillStyle = wGrad;
+    const wKey = `${theme.id}:${Math.round(wl)}`;
+    if (this._waterGradCache.key !== wKey) {
+      const wGrad = ctx.createLinearGradient(0, wl, 0, WORLD_HEIGHT + 160);
+      wGrad.addColorStop(0, theme.waterTop);
+      wGrad.addColorStop(0.28, theme.waterMid);
+      wGrad.addColorStop(1, theme.waterDeep);
+      this._waterGradCache.key = wKey;
+      this._waterGradCache.grad = wGrad;
+    }
+    ctx.fillStyle = this._waterGradCache.grad;
     ctx.fill();
 
     if (detailed) {
+      // Sub-surface caustic shimmer bands
       ctx.strokeStyle = theme.waterFoam;
-      ctx.globalAlpha = 0.28;
+      ctx.globalAlpha = 0.24;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      for (let x = -200; x <= WORLD_WIDTH + 200; x += 32) {
+      for (let i = 0; i < count; i++) {
+        const x = this._wavePtsX[i];
         const y = wl + 15 + Math.sin(x * 0.025 + this.time * 3.4) * 4;
-        if (x === -200) ctx.moveTo(x, y);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.13;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let i = 0; i < count; i++) {
+        const x = this._wavePtsX[i];
+        const y = wl + 34 + Math.cos(x * 0.017 - this.time * 2.3) * 5;
+        if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
 
+    // Reused surface foam line (zero redundant Math.sin/cos!)
     ctx.strokeStyle = game.suddenDeath ? '#fb7165' : theme.waterFoam;
     ctx.lineWidth = 2.4;
     ctx.beginPath();
-    for (let x = -200; x <= WORLD_WIDTH + 200; x += 26) {
-      const wave =
-        Math.sin(x * 0.019 + this.time * 2.8) * 5 +
-        Math.cos(x * 0.008 - this.time * 1.4) * 3;
-      if (x === -200) ctx.moveTo(x, wl + wave);
-      else ctx.lineTo(x, wl + wave);
+    ctx.moveTo(this._wavePtsX[0], this._wavePtsY[0]);
+    for (let i = 1; i < count; i++) {
+      ctx.lineTo(this._wavePtsX[i], this._wavePtsY[i]);
     }
     ctx.stroke();
 
     if (detailed) {
       ctx.fillStyle = theme.waterFoam;
-      for (const b of this.bubbles) {
+      ctx.globalAlpha = 0.34;
+      ctx.beginPath();
+      for (let i = 0; i < this.bubbles.length; i++) {
+        const b = this.bubbles[i];
         b.y -= b.spd * dt;
         if (b.y < 0) b.y = 140;
-        ctx.globalAlpha = clamp(b.y / 140, 0.1, 0.55);
-        ctx.beginPath();
-        ctx.arc(b.x, wl + 12 + b.y, b.r, 0, Math.PI * 2);
-        ctx.fill();
+        if (b.x < minX || b.x > maxX) continue;
+        const by = wl + 12 + b.y;
+        ctx.moveTo(b.x + b.r, by);
+        ctx.arc(b.x, by, b.r, 0, Math.PI * 2);
       }
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -8367,11 +9622,13 @@ class GameRenderer {
     ctx.roundRect(mx + 2, my + 2, mw - 4, mh - 4, 8);
     ctx.clip();
 
-    ctx.globalAlpha = 0.85;
-    ctx.drawImage(game.terrain.canvas, mx, my, mw, mh);
+    // Cached 176x88 minimap terrain (avoids downscaling 2000x1000 canvas 60x/sec!)
+    ctx.globalAlpha = 0.86;
+    ctx.drawImage(game.terrain.minimapCanvas || game.terrain.canvas, mx, my, mw, mh);
     ctx.globalAlpha = 1;
 
-    const wy = my + (game.waterLevel / WORLD_HEIGHT) * mh;
+    const wl = Number.isFinite(game.visualWaterLevel) ? game.visualWaterLevel : game.waterLevel;
+    const wy = my + (wl / WORLD_HEIGHT) * mh;
     ctx.fillStyle = theme.waterMid;
     ctx.fillRect(mx, wy, mw, mh - (wy - my));
 
@@ -8403,8 +9660,14 @@ class GameRenderer {
 
     for (const c of game.crates) {
       if (!c.alive) continue;
-      ctx.fillStyle = '#fef08a';
+      ctx.fillStyle = c.kind === 'weapon' ? '#f59e0b' : '#fef08a';
       ctx.fillRect(mx + (c.x / WORLD_WIDTH) * mw - 1.5, my + (c.y / WORLD_HEIGHT) * mh - 1.5, 3, 3);
+    }
+
+    for (const m of game.monoliths || []) {
+      if (!m.alive) continue;
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(mx + (m.x / WORLD_WIDTH) * mw - 2, my + (m.y / WORLD_HEIGHT) * mh - 3, 4, 6);
     }
 
     const cam = game.camera;
@@ -8443,11 +9706,14 @@ class SynapseGame {
     this.projectiles = [];
     this.mines = [];
     this.sheeps = [];
+    this.monoliths = [];
     this.crates = [];
     this.synapseNodes = [];
     this.portals = [];
     this.gravestones = [];
     this.killFeed = [];
+    this._pairBumpCooldowns = new Map();
+    this._tabHidden = false;
 
     this.running = false;
     this.paused = false;
@@ -8505,6 +9771,7 @@ class SynapseGame {
     this.matchTime = 0;
     this.suddenDeath = false;
     this.waterLevel = WORLD_HEIGHT - 58;
+    this.visualWaterLevel = WORLD_HEIGHT - 58;
     this.wind = 0;
     this.activeBioEvent = BIO_EVENTS[0];
 
@@ -8517,6 +9784,8 @@ class SynapseGame {
     this.drillAngle = 0;
     this.pendingStrikes = [];
     this.pendingFlames = [];
+    this.pendingHerd = [];
+    this.armageddonFlash = 0;
     this.homingTarget = null;
     this.lastTickSec = -1;
     this.lastPlayerShot = null;
@@ -8681,14 +9950,18 @@ class SynapseGame {
     this.matchTime = 0;
     this.suddenDeath = false;
     this.waterLevel = WORLD_HEIGHT - 58;
+    this.visualWaterLevel = this.waterLevel;
     this.activeBioEvent = BIO_EVENTS[0];
     this.overdriveArmed = false;
     this.drillTimer = 0;
     this.pendingStrikes = [];
     this.pendingFlames = [];
+    this.pendingHerd = [];
+    this.armageddonFlash = 0;
     this.homingTarget = null;
     this.killFeed = [];
     this.lastPlayerShot = null;
+    this._pairBumpCooldowns.clear();
 
     this.trainingStats = { hits: 0, destroyed: 0, bestDmg: 0 };
     this.trainingChecklist = {
@@ -8702,6 +9975,7 @@ class SynapseGame {
     this.projectiles = [];
     this.mines = [];
     this.sheeps = [];
+    this.monoliths = [];
     this.crates = [];
     this.gravestones = [];
     this.particles.clear();
@@ -8769,6 +10043,7 @@ class SynapseGame {
     this._spawnTrainingTargets();
     this._spawnTrainingNodes();
     this._spawnPortals({ pAx: 485, pAy: 415, pBx: 1520, pBy: 350 });
+    this.crates.push(new NeuroCrate(410, 95, 'weapon'));
 
     this.wind = 0;
     this.selectedWeaponId = 'bazooka';
@@ -8783,7 +10058,7 @@ class SynapseGame {
     this.camera.targetZoom = this.renderer.viewW < 700 ? 0.62 : 0.85;
     this.camera.zoom = this.camera.targetZoom;
 
-    this.addKillFeed('🎯 Полигон (∞): все 17 видов оружия открыты! Тащите карту для обзора.');
+    this.addKillFeed('🎯 Полигон (∞): все 21 оружие (включая 4 из посылок)! Жмите ✂️ Парашют / K.');
     this._hideLobbyUI();
     this.syncHud();
   }
@@ -8830,10 +10105,15 @@ class SynapseGame {
     this.projectiles = [];
     this.mines = [];
     this.sheeps = [];
+    this.monoliths = [];
     this.pendingFlames = [];
+    this.pendingStrikes = [];
+    this.pendingHerd = [];
+    this.armageddonFlash = 0;
     this.homingTarget = null;
     this.crates = [];
     this.particles.clear();
+    this._pairBumpCooldowns.clear();
     const p = this.neurons.find((n) => !n.isTargetDummy);
     if (p) {
       p.alive = true;
@@ -8843,17 +10123,19 @@ class SynapseGame {
       p.y = this.terrain.findSurfaceY(260, 40, this.waterLevel - 20);
       p.vx = 0;
       p.vy = 0;
+      p.skidding = false;
       p.rope.active = false;
       this.activeNeuron = p;
     }
     this._spawnTrainingTargets();
     this._spawnTrainingNodes();
     this._spawnPortals({ pAx: 485, pAy: 415, pBx: 1520, pBy: 350 });
+    this.crates.push(new NeuroCrate(410, 95, 'weapon'));
     this.teams[0].charge = 100;
     this.phase = 'aiming';
     this.camera.manualPan = false;
     this.focusOn(480, 510);
-    this.addKillFeed('🔄 Полигон, мишени и порталы восстановлены!');
+    this.addKillFeed('🔄 Полигон, мишени, порталы и посылка восстановлены!');
     this.syncHud();
   }
 
@@ -8943,19 +10225,24 @@ class SynapseGame {
     this.matchTime = 0;
     this.suddenDeath = false;
     this.waterLevel = WORLD_HEIGHT - 58;
+    this.visualWaterLevel = this.waterLevel;
     this.activeBioEvent = BIO_EVENTS[0];
     this.overdriveArmed = false;
     this.drillTimer = 0;
     this.pendingStrikes = [];
     this.pendingFlames = [];
+    this.pendingHerd = [];
+    this.armageddonFlash = 0;
     this.homingTarget = null;
     this.killFeed = [];
     this.lastPlayerShot = null;
+    this._pairBumpCooldowns.clear();
     this.soloStats = { damage: 0, shots: 0, hits: 0, weaponCounts: {}, turnSummary: [] };
 
     this.projectiles = [];
     this.mines = [];
     this.sheeps = [];
+    this.monoliths = [];
     this.crates = [];
     this.gravestones = [];
     this.particles.clear();
@@ -9028,7 +10315,11 @@ class SynapseGame {
       const nodePts = this.terrain.findSynapseNodePoints(5, this.waterLevel, rng);
       for (const pt of nodePts) this.synapseNodes.push(new SynapseNode(pt.x, pt.y));
     }
+    this._spawnInitialMines(3, rng);
     this._spawnPortals();
+    if (this.settings.crateFrequency !== 'off') {
+      this._spawnCrate(false);
+    }
 
     this.camera.x = WORLD_WIDTH * 0.5;
     this.camera.y = WORLD_HEIGHT * 0.5;
@@ -9036,9 +10327,26 @@ class SynapseGame {
     this.camera.zoom = this.camera.targetZoom;
 
     this.currentTeamIdx = -1;
-    this.addKillFeed('🧠 Тащите карту для обзора врагов! 17 видов оружия в Арсенале.');
+    this.addKillFeed('🧠 Ищите посылки с уникальным оружием! Жмите ✂️ Парашют / K для быстрого сброса.');
     this._hideLobbyUI();
     this.nextTurn();
+  }
+
+  _spawnInitialMines(count, rngFn = null) {
+    const r = typeof rngFn === 'function' ? rngFn : nextRand;
+    const spots = this.terrain.findSpawnPoints(count + 8, this.waterLevel, r);
+    let placed = 0;
+    for (const sp of spots) {
+      if (placed >= count) break;
+      const tooCloseNeuron = this.neurons.some((n) => Math.hypot(n.x - sp.x, n.y - sp.y) < 115);
+      const tooCloseMine = this.mines.some((m) => Math.hypot(m.x - sp.x, m.y - sp.y) < 140);
+      if (tooCloseNeuron || tooCloseMine) continue;
+      const mine = new BioMine(sp.x, sp.y + 8, null, false);
+      mine.armed = true;
+      mine.armTimer = 0;
+      this.mines.push(mine);
+      placed++;
+    }
   }
 
   // ==================== ONLINE MULTIPLAYER (PvP & CO-OP) ====================
@@ -9071,18 +10379,23 @@ class SynapseGame {
     this.matchTime = 0;
     this.suddenDeath = false;
     this.waterLevel = WORLD_HEIGHT - 58;
+    this.visualWaterLevel = this.waterLevel;
     this.activeBioEvent = BIO_EVENTS[0];
     this.overdriveArmed = false;
     this.drillTimer = 0;
     this.pendingStrikes = [];
     this.pendingFlames = [];
+    this.pendingHerd = [];
+    this.armageddonFlash = 0;
     this.homingTarget = null;
     this.killFeed = [];
     this.lastPlayerShot = null;
+    this._pairBumpCooldowns.clear();
 
     this.projectiles = [];
     this.mines = [];
     this.sheeps = [];
+    this.monoliths = [];
     this.crates = [];
     this.gravestones = [];
     this.particles.clear();
@@ -9142,7 +10455,11 @@ class SynapseGame {
       const nodePts = this.terrain.findSynapseNodePoints(5, this.waterLevel, rng);
       for (const pt of nodePts) this.synapseNodes.push(new SynapseNode(pt.x, pt.y));
     }
+    this._spawnInitialMines(3, rng);
     this._spawnPortals();
+    if ((rs.crateFrequency || this.settings.crateFrequency) !== 'off') {
+      this._spawnCrate(false);
+    }
 
     this.camera.x = WORLD_WIDTH * 0.5;
     this.camera.y = WORLD_HEIGHT * 0.5;
@@ -9236,8 +10553,12 @@ class SynapseGame {
     this.waitingRemoteTurn = false;
     this.turnActionSent = true;
 
-    if (turnDoc.weaponId === 'timeout') {
-      this.addKillFeed(`⏱ ${n.name} пропустил ход (время вышло).`);
+    if (turnDoc.weaponId === 'timeout' || turnDoc.weaponId === 'skip') {
+      const msg =
+        turnDoc.weaponId === 'skip'
+          ? `⏭️ ${n.name} пропустил ход.`
+          : `⏱ ${n.name} пропустил ход (время вышло).`;
+      this.addKillFeed(msg);
       this.phase = 'resolving';
       this.resolveGrace = 0.5;
       this.resolveElapsed = 0;
@@ -9265,7 +10586,7 @@ class SynapseGame {
     n.aimAngle = Number(turnDoc.aimAngle) || n.aimAngle;
     n.facing = Math.cos(n.aimAngle) >= 0 ? 1 : -1;
 
-    if (w.category === 'target' || w.category === 'teleport' || w.category === 'girder') {
+    if (w.category === 'target' || w.category === 'teleport' || w.category === 'girder' || w.category === 'donkey') {
       if (turnDoc.targetPos) {
         this.fireTargetWeapon(turnDoc.targetPos.x, turnDoc.targetPos.y, true);
       }
@@ -9332,6 +10653,7 @@ class SynapseGame {
     this.overdriveArmed = false;
     this.drillTimer = 0;
     this.pendingFlames = [];
+    this.pendingHerd = [];
     this.pendingSecondShotAngle = null;
     this.lastTickSec = -1;
     this.camera.manualPan = false;
@@ -9406,8 +10728,8 @@ class SynapseGame {
     this._rollWind();
 
     const crateFreq = this._activeSetting('crateFrequency');
-    const crateChance = crateFreq === 'frequent' ? 0.58 : crateFreq === 'normal' ? 0.34 : 0;
-    if (this.turnNumber > 1 && this.crates.length < 3 && nextRand() < crateChance) {
+    const crateChance = crateFreq === 'frequent' ? 0.72 : crateFreq === 'normal' ? 0.45 : 0;
+    if (this.turnNumber > 1 && this.crates.length < 4 && nextRand() < crateChance) {
       this._spawnCrate(false);
     }
 
@@ -9427,7 +10749,7 @@ class SynapseGame {
     team.nextNeuronCursor = (team.nextNeuronCursor + 1) % teamNeurons.length;
 
     const curW = WEAPON_BY_ID[this.selectedWeaponId];
-    if (!curW || (team.ammo[curW.id] || 0) <= 0) {
+    if (!curW || curW.id === 'skip' || (team.ammo[curW.id] || 0) <= 0) {
       this.selectedWeaponId = 'bazooka';
     }
     this.shotsLeftThisTurn = WEAPON_BY_ID[this.selectedWeaponId].shotsPerTurn || 1;
@@ -9592,7 +10914,7 @@ class SynapseGame {
     this.wind = randRange(-maxW, maxW) * this.activeBioEvent.windMult;
   }
 
-  _spawnCrate(preferViewport = false) {
+  _spawnCrate(preferViewport = false, forcedKind = null) {
     let minX = 180;
     let maxX = WORLD_WIDTH - 180;
     if (preferViewport && this.renderer && this.camera) {
@@ -9602,27 +10924,73 @@ class SynapseGame {
     }
     const spot = this.terrain.findCrateDropSpot(this.waterLevel, minX, maxX);
     const roll = nextRand();
-    const kind = roll < 0.42 ? 'medkit' : roll < 0.78 ? 'weapon' : 'overdrive';
+    const kind = forcedKind || (roll < 0.34 ? 'medkit' : roll < 0.8 ? 'weapon' : 'overdrive');
     const crate = new NeuroCrate(spot.x, spot.y, kind);
     this.crates.push(crate);
-    this.addKillFeed('📦 Сброшена Нейро-капсула!');
+    const label = kind === 'weapon' ? '★ Оружейная посылка на парашюте!' : '📦 Сброшена Нейро-капсула на парашюте!';
+    this.addKillFeed(label);
     return crate;
   }
 
-  dropCrateOnDemand() {
-    if (this.inLobby || this.paused || this.phase === 'game_over') return false;
-    if (this.isOnline && !this.isLocalControllerForActive()) return false;
-    if (this.crates.length >= 6) {
+  hasParachutingCrate() {
+    return this.crates.some((c) => c.alive && c.parachuting);
+  }
+
+  cutCrateParachutes(targetCrate = null) {
+    if (this.inLobby || this.paused || this.phase === 'game_over') return 0;
+    let cutCount = 0;
+    let lastCrate = null;
+    if (targetCrate) {
+      if (targetCrate.cutParachute(this)) {
+        cutCount = 1;
+        lastCrate = targetCrate;
+      }
+    } else {
+      for (const c of this.crates) {
+        if (c.alive && c.parachuting && c.cutParachute(this)) {
+          cutCount++;
+          lastCrate = c;
+        }
+      }
+    }
+    if (cutCount > 0 && lastCrate) {
+      this.audio.playParachuteCut?.();
+      this.particles.spawnCallout(lastCrate.x, lastCrate.y - 26, '✂️ ПАРАШЮТ СБРОШЕН!', '#fef08a');
+      this.syncHud();
+    } else {
       const cx = this.activeNeuron ? this.activeNeuron.x : this.camera.x;
       const cy = this.activeNeuron ? this.activeNeuron.y - 42 : this.camera.y;
-      this.particles.spawnCallout(cx, cy, 'Макс. 6 капсул на карте!', '#fbbf24');
+      this.particles.spawnCallout(cx, cy, 'Нет посылок на парашюте', '#93b5be');
+    }
+    return cutCount;
+  }
+
+  spawnTrainingCrate() {
+    if (!this.isTraining || this.inLobby || this.paused) return false;
+    if (this.crates.length >= 4) {
+      this.particles.spawnCallout(this.camera.x, this.camera.y - 40, 'На полигоне уже 4 посылки!', '#fbbf24');
       return false;
     }
-    const crate = this._spawnCrate(true);
+    const crate = this._spawnCrate(true, 'weapon');
     this.audio.playPickup();
-    this.particles.spawnCallout(crate.x, crate.y + 18, '📦 Парашют-капсула!', '#fef08a');
+    this.particles.spawnCallout(crate.x, crate.y + 18, '📦 Посылка (K — сбросить парашют)', '#fef08a');
     this.syncHud();
     return true;
+  }
+
+  skipCurrentTurn() {
+    if (this.inLobby || this.paused || this.isTraining) return;
+    if (this.phase !== 'aiming' || !this.activeNeuron || !this.isLocalHumanTurn()) return;
+    this.turnWeaponUsed = 'skip';
+    this.addKillFeed(`⏭️ ${this.activeNeuron.name} пропустил ход.`);
+    this.particles.spawnCallout(this.activeNeuron.x, this.activeNeuron.y - 36, '⏭️ ПРОПУСК ХОДА', '#94a3b8');
+    if (this.isOnline && this.isLocalControllerForActive()) {
+      this._actionPromise = this._submitOnlineActionNow('skip', 0, null);
+    }
+    this.phase = 'resolving';
+    this.resolveGrace = 0.45;
+    this.resolveElapsed = 0;
+    this.syncHud();
   }
 
   selectWeapon(weaponId, silent = false) {
@@ -9671,15 +11039,23 @@ class SynapseGame {
     this.camera.manualPan = false;
     this.focusOn(this.activeNeuron.x, this.activeNeuron.y);
 
+    if (w.category === 'skip') {
+      this.skipCurrentTurn();
+      return;
+    }
     if (w.category === 'utility_rope') {
       this._toggleRope();
       return;
     }
-    if (w.category === 'target' || w.category === 'teleport' || w.category === 'girder') {
+    if (w.category === 'target' || w.category === 'teleport' || w.category === 'girder' || w.category === 'donkey') {
       this.particles.spawnCallout(
         this.activeNeuron.x,
         this.activeNeuron.y - 38,
-        w.category === 'girder' ? '🧱 Тапните по карте для моста!' : '🎯 Нажмите точку на карте!',
+        w.category === 'girder'
+          ? '🧱 Тапните по карте для моста!'
+          : w.category === 'donkey'
+            ? '🗿 Тапните точку сброса Монолита!'
+            : '🎯 Нажмите точку на карте!',
         w.color
       );
       return;
@@ -9750,7 +11126,10 @@ class SynapseGame {
     this.turnPowerUsed = power;
     this.turnTargetUsed = this.homingTarget ? { ...this.homingTarget } : null;
 
-    n.rope.active = false;
+    // Classic Worms trick: keep Ninja Rope latched when dropping a Mine or Dynamite!
+    if (w.category !== 'mine' && w.category !== 'dynamite') {
+      n.rope.active = false;
+    }
     const muzzleX = n.x + Math.cos(n.aimAngle) * 19;
     const muzzleY = n.y + Math.sin(n.aimAngle) * 19;
 
@@ -9912,6 +11291,130 @@ class SynapseGame {
       return;
     }
 
+    // --- 6B. CRATE LEGEND: NEURO-ARMAGEDDON (14 plasma meteors across the entire cortex!) ---
+    if (w.category === 'armageddon') {
+      if (Number.isFinite(team.ammo[w.id])) team.ammo[w.id]--;
+      this.audio.playChoir();
+      this.armageddonFlash = 2.8;
+      this.particles.spawnCallout(n.x, n.y - 44, '☄️ НЕЙРО-АРМАГЕДДОН!', '#f97316');
+      this.addKillFeed(`☄️ ${n.name} вызвал НЕЙРО-АРМАГЕДДОН!`);
+      const count = w.strikeCount || 14;
+      this.pendingStrikes = [];
+      for (let i = 0; i < count; i++) {
+        this.pendingStrikes.push({
+          delay: 0.2 + i * 0.16,
+          x: clamp(140 + nextRand() * (WORLD_WIDTH - 280), 80, WORLD_WIDTH - 80),
+          y: 12,
+          vx: (this.overdriveArmed ? 0 : this.wind * 0.2) + randRange(-105, 105),
+          vy: randRange(255, 350),
+          owner: n,
+          weapon: w,
+          overdrive: this.overdriveArmed,
+          projType: 'armageddon',
+        });
+      }
+      this.overdriveArmed = false;
+      if (this.isOnline && !fromRemote && this.isLocalControllerForActive()) {
+        this._actionPromise = this._submitOnlineActionNow(w.id, 1.0, null);
+      }
+      this.phase = 'firing';
+      this.camera.manualPan = false;
+      this.focusOn(WORLD_WIDTH * 0.5, 420);
+      this.syncHud();
+      return;
+    }
+
+    // --- 6C. CRATE LEGEND: MAD HERD x3 (Stampede of 3 rapid electric bio-chargers!) ---
+    if (w.category === 'mad_herd') {
+      if (Number.isFinite(team.ammo[w.id])) team.ammo[w.id]--;
+      this.pendingHerd = [];
+      for (let i = 0; i < 3; i++) {
+        this.pendingHerd.push({
+          delay: i * 0.42,
+          x: n.x + n.facing * 20,
+          y: n.y - 4,
+          dir: n.facing,
+          owner: n,
+          weapon: w,
+          overdrive: this.overdriveArmed,
+        });
+      }
+      this.overdriveArmed = false;
+      this.audio.playZap();
+      this.particles.spawnCallout(n.x, n.y - 38, '🐃 РОЙ ИМПУЛЬСОВ ×3!', '#38f2d8');
+      this.addKillFeed(`🐃 ${n.name} выпустил Рой Импульсов!`);
+      if (this.isOnline && !fromRemote && this.isLocalControllerForActive()) {
+        this._actionPromise = this._submitOnlineActionNow(w.id, 1.0, null);
+      }
+      this.phase = 'firing';
+      this.camera.manualPan = false;
+      this.syncHud();
+      return;
+    }
+
+    // --- 6D. CRATE LEGEND: VAMPIRE RAY (Piercing crimson beam + 65% lifesteal!) ---
+    if (w.category === 'vampire') {
+      if (Number.isFinite(team.ammo[w.id])) team.ammo[w.id]--;
+      this.audio.playVampireDrain?.();
+      const maxRange = 760;
+      const ex = muzzleX + Math.cos(n.aimAngle) * maxRange;
+      const ey = muzzleY + Math.sin(n.aimAngle) * maxRange;
+      let hitX = ex;
+      let hitY = ey;
+      const struckSet = new Set();
+      const steps = 190;
+      for (let i = 1; i <= steps; i++) {
+        const px = lerp(muzzleX, ex, i / steps);
+        const py = lerp(muzzleY, ey, i / steps);
+        if (this.terrain.isSolid(px, py)) {
+          hitX = px;
+          hitY = py;
+          break;
+        }
+        for (const other of this.neurons) {
+          if (!other.alive || other.dying || other === n || struckSet.has(other)) continue;
+          if (Math.hypot(px - other.x, py - other.y) < other.radius + 5) {
+            struckSet.add(other);
+          }
+        }
+      }
+      this.particles.spawnLightning(muzzleX, muzzleY, hitX, hitY, '#ec4899');
+      this.particles.spawnLightning(muzzleX, muzzleY, hitX, hitY, '#f472b6');
+      const sensoryBoost = struckSet.size > 0 && n.role && n.role.id === 'sensory' ? 1.2 : 1.0;
+      const dmg = w.damage * (this.overdriveArmed ? 1.35 : 1) * this.activeBioEvent.dmgMult * sensoryBoost;
+      let drainedTotal = 0;
+      for (const victim of struckSet) {
+        const hpBefore = victim.hp;
+        victim.damage(dmg, this, n);
+        const actualDealt = Math.max(0, hpBefore - victim.hp);
+        const ang = Math.atan2(victim.y - n.y - 8, victim.x - n.x || n.facing);
+        victim.applyImpulse(Math.cos(ang) * w.knockback, Math.sin(ang) * w.knockback - 140, true);
+        if (victim.side !== n.side) {
+          drainedTotal += actualDealt;
+          for (let k = 0; k < 7; k++) {
+            this.particles.spawnDrainOrb(victim.x, victim.y, n, '#ec4899');
+          }
+        }
+      }
+      // Carve small scorch mark at beam impact point
+      this.explode(hitX, hitY, w.blastRadius, 16, 220, n, { color: '#ec4899', quiet: true });
+      if (drainedTotal > 0) {
+        const healAmt = Math.max(6, Math.round(drainedTotal * 0.65));
+        n.heal(healAmt, this);
+        this.particles.spawnCallout(n.x, n.y - 44, `🧛 ВАМПИРИЗМ +${healAmt} HP!`, '#f472b6');
+        this.addKillFeed(`🧛 ${n.name} похитил +${healAmt} HP!`);
+      } else {
+        this.particles.spawnCallout(hitX, hitY - 24, '🧛 Луч рассеялся', '#ec4899');
+      }
+      this.overdriveArmed = false;
+      if (this.isOnline && !fromRemote && this.isLocalControllerForActive()) {
+        this._actionPromise = this._submitOnlineActionNow(w.id, 1.0, null);
+      }
+      this._enterRetreat(this.isTraining ? 0 : w.retreatSec);
+      this.syncHud();
+      return;
+    }
+
     // --- 7. BALLISTIC PROJECTILES (Bazooka, Homing, Grenade, Cluster, Banana, Supernova) ---
     if (Number.isFinite(team.ammo[w.id])) team.ammo[w.id]--;
     const speed = lerp(w.minSpeed, w.maxSpeed, power);
@@ -10008,6 +11511,7 @@ class SynapseGame {
       n.vx = 0;
       n.vy = 0;
       n.grounded = false;
+      n.skidding = false;
       this.audio.playZap();
       this.particles.spawnBurst(n.x, n.y, '#67e8f9', 26);
       this.camera.manualPan = false;
@@ -10022,17 +11526,37 @@ class SynapseGame {
       return;
     }
 
+    // Crate-Only Legend: Titanium Monolith (Concrete Donkey!)
+    if (w.category === 'donkey') {
+      if (Number.isFinite(team.ammo[w.id])) team.ammo[w.id]--;
+      this.audio.playChoir();
+      const mono = new MonolithDrop(wx, n, w, this.overdriveArmed);
+      this.monoliths.push(mono);
+      this.overdriveArmed = false;
+      this.particles.spawnCallout(mono.x, 120, '🗿 ТИТАНОВЫЙ МОНОЛИТ!', '#f59e0b');
+      this.addKillFeed(`🗿 ${n.name} обрушил Титановый Монолит!`);
+      if (this.isOnline && !fromRemote && this.isLocalControllerForActive()) {
+        this._actionPromise = this._submitOnlineActionNow(w.id, 1.0, this.turnTargetUsed);
+      }
+      this.phase = 'firing';
+      this.camera.manualPan = false;
+      this.focusOn(mono.x, 260);
+      this.syncHud();
+      return;
+    }
+
     if (w.category === 'target') {
       if (Number.isFinite(team.ammo[w.id])) team.ammo[w.id]--;
       this.audio.playZap();
       const count = w.strikeCount || 5;
+      const dir = n.facing || 1;
       this.pendingStrikes = [];
       for (let i = 0; i < count; i++) {
         this.pendingStrikes.push({
           delay: i * 0.14,
-          x: clamp(wx + (i - (count - 1) * 0.5) * 38, 60, WORLD_WIDTH - 60),
+          x: clamp(wx - dir * 75 + (i - (count - 1) * 0.5) * 40, 60, WORLD_WIDTH - 60),
           y: 12,
-          vx: (this.overdriveArmed ? 0 : this.wind * 0.25) + 45,
+          vx: (this.overdriveArmed ? 0 : this.wind * 0.25) + dir * 95,
           vy: 280,
           owner: n,
           weapon: w,
@@ -10130,6 +11654,21 @@ class SynapseGame {
         m.vy += Math.sin(ang) * 240 - 120;
         m.triggered = true;
         m.fuse = Math.min(m.fuse, 0.55);
+      }
+    }
+
+    // Classic Worms: crates explode when hit by blasts!
+    if (!opts.isCrateBlast) {
+      for (const c of [...this.crates]) {
+        if (!c.alive) continue;
+        if (Math.hypot(c.x - x, c.y - y) < radius + 16) {
+          c.alive = false;
+          this.particles.spawnCallout(c.x, c.y - 22, '💥 Посылка взорвалась!', '#fbbf24');
+          this.explode(c.x, c.y, 34, 20, 260, owner, {
+            color: '#fbbf24',
+            isCrateBlast: true,
+          });
+        }
       }
     }
 
@@ -10247,14 +11786,18 @@ class SynapseGame {
       }
     }
 
-    // Staggered Air Strike missiles
+    // Smooth animated water rise during Sudden Death
+    this.visualWaterLevel = lerp(this.visualWaterLevel, this.waterLevel, 1 - Math.exp(-dt * 4.5));
+    if (this.armageddonFlash > 0) this.armageddonFlash = Math.max(0, this.armageddonFlash - simDt);
+
+    // Staggered Air Strike & Armageddon meteor missiles
     for (let i = this.pendingStrikes.length - 1; i >= 0; i--) {
       const st = this.pendingStrikes[i];
       st.delay -= simDt;
       if (st.delay <= 0) {
         this.projectiles.push(
           new Projectile({
-            type: 'airstrike',
+            type: st.projType || 'airstrike',
             x: st.x,
             y: st.y,
             vx: st.vx,
@@ -10266,6 +11809,19 @@ class SynapseGame {
         );
         this.audio.playLaunch(0.5);
         this.pendingStrikes.splice(i, 1);
+      }
+    }
+
+    // Staggered Mad Herd rapid bio-chargers
+    for (let i = this.pendingHerd.length - 1; i >= 0; i--) {
+      const hd = this.pendingHerd[i];
+      hd.delay -= simDt;
+      if (hd.delay <= 0) {
+        const sx = hd.owner && hd.owner.alive ? hd.owner.x + hd.dir * 20 : hd.x;
+        const sy = hd.owner && hd.owner.alive ? hd.owner.y - 4 : hd.y;
+        this.sheeps.push(new RunningSheep(sx, sy, hd.dir, hd.owner, hd.weapon, hd.overdrive, 'charger'));
+        this.audio.playJump(false);
+        this.pendingHerd.splice(i, 1);
       }
     }
 
@@ -10393,6 +11949,7 @@ class SynapseGame {
                 this.turnTargetUsed
               );
             }
+            if (this.activeNeuron) this.activeNeuron.rope.active = false;
             this.phase = 'resolving';
             this.resolveGrace = 0.55;
             this.resolveElapsed = 0;
@@ -10401,6 +11958,7 @@ class SynapseGame {
       } else if (this.phase === 'retreat') {
         this.retreatTimer -= simDt;
         if (this.retreatTimer <= 0) {
+          if (this.activeNeuron) this.activeNeuron.rope.active = false;
           this.phase = 'resolving';
           this.resolveGrace = 0.6;
           this.resolveElapsed = 0;
@@ -10409,6 +11967,7 @@ class SynapseGame {
     } else if (this.phase === 'retreat') {
       this.retreatTimer -= simDt;
       if (this.retreatTimer <= 0) {
+        if (this.activeNeuron) this.activeNeuron.rope.active = false;
         this.phase = 'resolving';
         this.resolveGrace = 0.6;
         this.resolveElapsed = 0;
@@ -10424,6 +11983,8 @@ class SynapseGame {
     }
 
     for (const n of this.neurons) n.update(simDt, this, n === active ? activeInput : null);
+    this._resolveNeuronCollisions(simDt);
+
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       this.projectiles[i].update(simDt, this);
       if (!this.projectiles[i].alive) this.projectiles.splice(i, 1);
@@ -10431,6 +11992,10 @@ class SynapseGame {
     for (let i = this.sheeps.length - 1; i >= 0; i--) {
       this.sheeps[i].update(simDt, this);
       if (!this.sheeps[i].alive) this.sheeps.splice(i, 1);
+    }
+    for (let i = this.monoliths.length - 1; i >= 0; i--) {
+      this.monoliths[i].update(simDt, this);
+      if (!this.monoliths[i].alive) this.monoliths.splice(i, 1);
     }
     for (let i = this.mines.length - 1; i >= 0; i--) {
       this.mines[i].update(simDt, this);
@@ -10442,7 +12007,7 @@ class SynapseGame {
     }
     for (const node of this.synapseNodes) node.update(simDt);
     for (const portal of this.portals) portal.update(simDt);
-    this.particles.update(simDt, this.getGravity());
+    this.particles.update(simDt, this.getGravity(), this.wind);
 
     // Stop drilling immediately if the active neuron dies or drowns
     if (this.drillTimer > 0 && (!this.activeNeuron || !this.activeNeuron.alive || this.activeNeuron.dying)) {
@@ -10466,14 +12031,17 @@ class SynapseGame {
       this.phase === 'firing' &&
       this.projectiles.length === 0 &&
       this.sheeps.length === 0 &&
+      this.monoliths.length === 0 &&
       this.pendingStrikes.length === 0 &&
       this.pendingFlames.length === 0 &&
+      this.pendingHerd.length === 0 &&
       this.drillTimer <= 0
     ) {
       const w = WEAPON_BY_ID[this.selectedWeaponId];
       if (!this.isTraining && active && active.alive && !active.dying && w && w.retreatSec > 0 && !active.tumbling) {
         this._enterRetreat(w.retreatSec);
       } else {
+        if (this.activeNeuron) this.activeNeuron.rope.active = false;
         this.phase = 'resolving';
         this.resolveGrace = this.isTraining ? 0.35 : 0.75;
         this.resolveElapsed = 0;
@@ -10485,10 +12053,16 @@ class SynapseGame {
       const anyActiveMine = this.mines.some((m) => m.triggered);
       const anyDying = this.neurons.some((n) => n.dying);
       const anyMoving = this.neurons.some((n) => !n.isSettled());
-      const maxResolve = anyDying ? 8.0 : this.isTraining ? 1.8 : 4.2;
+      const anyWeaponsActive =
+        this.projectiles.length > 0 ||
+        this.sheeps.length > 0 ||
+        this.monoliths.length > 0 ||
+        this.pendingStrikes.length > 0 ||
+        this.pendingHerd.length > 0;
+      const maxResolve = anyDying ? 8.0 : this.isTraining ? 1.8 : 4.6;
       if (
-        (this.projectiles.length === 0 && this.sheeps.length === 0 && !anyActiveMine && !anyDying && !anyMoving) ||
-        (this.projectiles.length === 0 && this.sheeps.length === 0 && !anyActiveMine && this.resolveElapsed >= maxResolve)
+        (!anyWeaponsActive && !anyActiveMine && !anyDying && !anyMoving) ||
+        (!anyWeaponsActive && !anyActiveMine && this.resolveElapsed >= maxResolve)
       ) {
         this.resolveGrace -= simDt;
         if (this.resolveGrace <= 0 || this.resolveElapsed >= maxResolve) {
@@ -10516,6 +12090,105 @@ class SynapseGame {
     }
   }
 
+  _resolveNeuronCollisions(dt) {
+    // Tick pair cooldowns
+    for (const [key, t] of this._pairBumpCooldowns) {
+      const rem = t - dt;
+      if (rem <= 0) this._pairBumpCooldowns.delete(key);
+      else this._pairBumpCooldowns.set(key, rem);
+    }
+
+    const list = this.neurons;
+    const len = list.length;
+    for (let i = 0; i < len; i++) {
+      const a = list[i];
+      if (!a.alive || a.dying) continue;
+      for (let j = i + 1; j < len; j++) {
+        const b = list[j];
+        if (!b.alive || b.dying) continue;
+
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy);
+        const minD = a.radius + b.radius; // 28px
+        if (dist >= minD) continue;
+
+        const aSpd = Math.hypot(a.vx, a.vy);
+        const bSpd = Math.hypot(b.vx, b.vy);
+        const aDynamic = !a.grounded || a.tumbling || a.skidding || aSpd > 38;
+        const bDynamic = !b.grounded || b.tumbling || b.skidding || bSpd > 38;
+        if (!aDynamic && !bDynamic) continue;
+
+        const pairKey = a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`;
+        if (this._pairBumpCooldowns.has(pairKey)) continue;
+
+        let nx = dist > 0.01 ? dx / dist : (a.facing || 1);
+        let ny = dist > 0.01 ? dy / dist : 0;
+        // If one neuron lands directly on another's head, add clean sideways deflection so both slide/fall apart!
+        if (Math.abs(nx) < 0.32) {
+          const sign =
+            Math.abs(dx) > 1 ? Math.sign(dx) : Math.abs(a.vx - b.vx) > 5 ? Math.sign(a.vx - b.vx) : a.facing || 1;
+          nx = sign * 0.68;
+          const nLen = Math.hypot(nx, ny) || 1;
+          nx /= nLen;
+          ny /= nLen;
+        }
+
+        // Gently separate overlap
+        const push = (minD - dist) * 0.52;
+        a.x = clamp(a.x - nx * push, 22, WORLD_WIDTH - 22);
+        a.y = clamp(a.y - ny * push, 20, WORLD_HEIGHT + 40);
+        b.x = clamp(b.x + nx * push, 22, WORLD_WIDTH - 22);
+        b.y = clamp(b.y + ny * push, 20, WORLD_HEIGHT + 40);
+
+        const relVx = a.vx - b.vx;
+        const relVy = a.vy - b.vy;
+        const relSpd = Math.hypot(relVx, relVy);
+        const normalRel = Math.abs(relVx * nx + relVy * ny);
+        const imp = clamp(Math.max(130, normalRel * 0.72 + relSpd * 0.34), 130, 340);
+
+        // Knock BOTH off their footing so both fall or slide down the slope (classic Worms!)
+        const avgVx = (a.vx + b.vx) * 0.35;
+        b.vx = clamp(b.vx + nx * imp + avgVx * 0.45, -360, 360);
+        b.vy = clamp(Math.min(b.vy + ny * imp * 0.45 - 92, -82), -340, 340);
+        a.vx = clamp(a.vx - nx * imp * 0.62 + avgVx * 0.3, -360, 360);
+        a.vy = clamp(Math.min(a.vy * 0.35 - 76, -68), -340, 340);
+
+        a.grounded = false;
+        b.grounded = false;
+        a.skidding = false;
+        b.skidding = false;
+        a.idleAction = 'none';
+        b.idleAction = 'none';
+        a.fallPeakY = Math.min(a.fallPeakY, a.y);
+        b.fallPeakY = Math.min(b.fallPeakY, b.y);
+        a.squashX = 1.22;
+        a.squashY = 0.8;
+        b.squashX = 1.22;
+        b.squashY = 0.8;
+
+        if (imp > 165) {
+          a.tumbling = true;
+          b.tumbling = true;
+          a.tumbleSpin = (a.vx >= 0 ? 1 : -1) * clamp(imp * 0.035, 5, 13);
+          b.tumbleSpin = (b.vx >= 0 ? 1 : -1) * clamp(imp * 0.035, 5, 13);
+        }
+
+        a._resolveOverlap(this.terrain);
+        b._resolveOverlap(this.terrain);
+
+        this._pairBumpCooldowns.set(pairKey, 0.24);
+        this.audio.playBounce(clamp(imp / 320, 0.28, 0.85));
+        const mx = (a.x + b.x) * 0.5;
+        const my = (a.y + b.y) * 0.5;
+        this.particles.spawnBurst(mx, my, '#fef08a', 8, this.settings.particlesMult);
+        if (imp > 185) {
+          this.particles.spawnCallout(mx, my - 26, '💥 СТОЛКНОВЕНИЕ!', '#fef08a');
+        }
+      }
+    }
+  }
+
   _adjustAim(neuron, delta) {
     const upDown = Math.sin(neuron.aimAngle);
     const curElev = Math.asin(clamp(upDown, -0.99, 0.99));
@@ -10527,7 +12200,9 @@ class SynapseGame {
     const cam = this.camera;
 
     if (!cam.manualPan) {
-      if (this.sheeps.length > 0) {
+      if (this.monoliths.length > 0) {
+        this.focusOn(this.monoliths[0].x, Math.max(180, this.monoliths[0].y));
+      } else if (this.sheeps.length > 0) {
         this.focusOn(this.sheeps[0].x, this.sheeps[0].y);
       } else if (this.projectiles.length > 0) {
         const p = this.projectiles[0];
@@ -10651,7 +12326,11 @@ class SynapseGame {
       }
       if (e.code === 'KeyK') {
         this.audio.ensureContext();
-        this.dropCrateOnDemand();
+        this.cutCrateParachutes();
+        return;
+      }
+      if (e.code === 'KeyX') {
+        this.skipCurrentTurn();
         return;
       }
       if (e.code === 'Enter' || e.code === 'KeyQ') {
@@ -10781,14 +12460,32 @@ class SynapseGame {
         this.canvas.style.cursor = 'grab';
       }
 
-      if (wasTap && !this.inLobby && !this.paused && this.isLocalHumanTurn() && this.phase === 'aiming') {
-        const w = WEAPON_BY_ID[this.selectedWeaponId];
-        if (
-          w &&
-          (w.category === 'target' || w.category === 'teleport' || w.category === 'girder' || w.category === 'homing') &&
-          this.mouseWorld
-        ) {
-          this.fireTargetWeapon(this.mouseWorld.x, this.mouseWorld.y);
+      if (wasTap && !this.inLobby && !this.paused && this.mouseWorld) {
+        // Direct tap on a parachuting crate (box or canopy) cuts its parachute immediately!
+        for (const c of this.crates) {
+          if (!c.alive || !c.parachuting) continue;
+          const dx = this.mouseWorld.x - c.x;
+          const dy = this.mouseWorld.y - (c.y - 14);
+          if (Math.hypot(dx, dy) < 38) {
+            this.audio.ensureContext();
+            this.cutCrateParachutes(c);
+            this.panStart = null;
+            return;
+          }
+        }
+
+        if (this.isLocalHumanTurn() && this.phase === 'aiming') {
+          const w = WEAPON_BY_ID[this.selectedWeaponId];
+          if (
+            w &&
+            (w.category === 'target' ||
+              w.category === 'teleport' ||
+              w.category === 'girder' ||
+              w.category === 'homing' ||
+              w.category === 'donkey')
+          ) {
+            this.fireTargetWeapon(this.mouseWorld.x, this.mouseWorld.y);
+          }
         }
       }
       this.panStart = null;
@@ -10815,22 +12512,36 @@ class SynapseGame {
   }
 
   _startLoop() {
-    const tick = (now) => {
-      const rawDt = Math.min(0.05, (now - this._lastFrame) / 1000);
-      this._lastFrame = now;
-
-      if (!this.inLobby && !this.paused) {
-        this._acc += rawDt;
-        let safety = 0;
-        while (this._acc >= FIXED_DT && safety < 5) {
-          this._step(FIXED_DT);
-          this._acc -= FIXED_DT;
-          safety++;
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('visibilitychange', () => {
+        this._tabHidden = !!document.hidden;
+        if (!this._tabHidden) {
+          this._lastFrame = performance.now();
+          this._acc = 0;
         }
-      }
+      });
+    }
 
-      if (!this.inLobby) this.renderer.render(this, rawDt);
-      else this._renderLobbyBackdrop(rawDt);
+    const tick = (now) => {
+      if (!this._tabHidden) {
+        const rawDt = Math.min(0.05, Math.max(0, (now - this._lastFrame) / 1000));
+        this._lastFrame = now;
+
+        if (!this.inLobby && !this.paused) {
+          this._acc += rawDt;
+          let safety = 0;
+          while (this._acc >= FIXED_DT && safety < 5) {
+            this._step(FIXED_DT);
+            this._acc -= FIXED_DT;
+            safety++;
+          }
+        }
+
+        if (!this.inLobby) this.renderer.render(this, rawDt);
+        else this._renderLobbyBackdrop(rawDt);
+      } else {
+        this._lastFrame = now;
+      }
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -11638,14 +13349,14 @@ function initUI(game) {
     renderLobbyQuickOptions();
   });
 
-  // ---- ARSENAL (17 Weapons!) ----
+  // ---- ARSENAL (21 Weapons + Skip Go!) ----
   function buildArsenalGrid() {
     const grid = $('arsenal-grid');
     grid.innerHTML = '';
     for (const w of WEAPONS) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'weapon-card';
+      btn.className = w.crateOnly ? 'weapon-card crate-legend' : 'weapon-card';
       btn.dataset.weaponId = w.id;
       btn.innerHTML = `
         <span class="w-icon">${w.icon}</span>
@@ -11690,6 +13401,10 @@ function initUI(game) {
 
   $('btn-train-reset').addEventListener('click', () => game.resetTrainingRange());
   $('btn-train-wind').addEventListener('click', () => game.cycleTrainingWind());
+  $('btn-train-crate').addEventListener('click', () => {
+    game.audio.ensureContext();
+    game.spawnTrainingCrate();
+  });
   $('btn-train-battle').addEventListener('click', () => game.startNewMatch());
   $('btn-train-collapse').addEventListener('click', () => {
     const body = $('train-body');
@@ -11746,9 +13461,9 @@ function initUI(game) {
     const active = game.getActiveNeuron();
     if (active) game.focusOn(active.x, active.y);
   });
-  $('btn-drop-crate').addEventListener('click', () => {
+  $('btn-cut-chute').addEventListener('click', () => {
     game.audio.ensureContext();
-    game.dropCrateOnDemand();
+    game.cutCrateParachutes();
   });
 
   function togglePause() {
@@ -11809,7 +13524,7 @@ function initUI(game) {
         { done: ck.moved, text: 'Походить (◀ ▶ или A/D)' },
         { done: ck.jumped, text: 'Прыжок (Q) или сальто (E)' },
         { done: ck.hitTarget, text: 'Прицел (▲ ▼) и выстрел в мишень' },
-        { done: ck.switchedWeapon, text: 'Сменить оружие (всего 17 видов!)' },
+        { done: ck.switchedWeapon, text: 'Сменить оружие (21 вид + легенды!)' },
         { done: ck.triggeredNode, text: 'Подорвать Синаптический узел' },
       ];
       $('train-checklist').innerHTML = items
@@ -11908,6 +13623,11 @@ function initUI(game) {
       }
     }
 
+    const cutBtn = $('btn-cut-chute');
+    const hasChute = typeof g.hasParachutingCrate === 'function' && g.hasParachutingCrate();
+    cutBtn.disabled = g.inLobby || g.phase === 'game_over' || !hasChute;
+    cutBtn.classList.toggle('chute-ready', hasChute && !g.inLobby && g.phase !== 'game_over');
+
     if (weapon && team) {
       $('hud-weapon-icon').textContent = weapon.icon;
       $('hud-weapon-name').textContent = weapon.short;
@@ -11936,9 +13656,12 @@ function initUI(game) {
         if (!card) continue;
         const a = team.ammo[w.id] || 0;
         card.classList.toggle('selected', w.id === g.selectedWeaponId);
+        card.classList.toggle('crate-locked', !!w.crateOnly && a <= 0);
         card.disabled = !isMyTurn || a <= 0;
         const ammoEl = card.querySelector(`[data-ammo-for="${w.id}"]`);
-        if (ammoEl) ammoEl.textContent = Number.isFinite(a) ? `×${a}` : '∞';
+        if (ammoEl) {
+          ammoEl.textContent = Number.isFinite(a) ? (w.crateOnly && a <= 0 ? '★0' : `×${a}`) : '∞';
+        }
       }
 
       const humanActive = isMyTurn && (g.phase === 'aiming' || g.phase === 'charging');
@@ -11951,24 +13674,32 @@ function initUI(game) {
       $('btn-walk-right').disabled = !canMove;
       $('btn-aim-up').disabled = !humanActive;
       $('btn-aim-down').disabled = !humanActive;
-      $('btn-drop-crate').disabled =
-        g.inLobby || g.phase === 'game_over' || (g.isOnline && !g.isLocalControllerForActive());
 
       fireBtn.textContent = hasSheep
         ? '💥 Подорвать!'
-        : weapon.category === 'girder'
-          ? '🧱 Тап — мост'
-          : weapon.category === 'target' || weapon.category === 'teleport'
-            ? '🎯 Тап по карте'
-            : weapon.category === 'homing' && !g.homingTarget
-              ? '🎯 Тап — маяк'
-              : weapon.category === 'utility_rope'
-                ? active.rope.active
-                  ? '✂️ Отцепить'
-                  : '🪝 Захват'
-                : weapon.chargeable
-                  ? '🔥 Огонь'
-                  : '⚡ Выстрел';
+        : weapon.category === 'donkey'
+          ? '🗿 Тап — сброс'
+          : weapon.category === 'skip'
+            ? '⏭️ Пропустить'
+            : weapon.category === 'armageddon'
+              ? '☄️ Армагеддон!'
+              : weapon.category === 'vampire'
+                ? '🧛 Луч вампира'
+                : weapon.category === 'mad_herd'
+                  ? '🐃 Выпустить рой'
+                  : weapon.category === 'girder'
+                    ? '🧱 Тап — мост'
+                    : weapon.category === 'target' || weapon.category === 'teleport'
+                      ? '🎯 Тап по карте'
+                      : weapon.category === 'homing' && !g.homingTarget
+                        ? '🎯 Тап — маяк'
+                        : weapon.category === 'utility_rope'
+                          ? active.rope.active
+                            ? '✂️ Отцепить'
+                            : '🪝 Захват'
+                          : weapon.chargeable
+                            ? '🔥 Огонь'
+                            : '⚡ Выстрел';
     }
   }
 

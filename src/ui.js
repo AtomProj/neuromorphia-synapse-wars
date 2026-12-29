@@ -779,14 +779,14 @@ function initUI(game) {
     renderLobbyQuickOptions();
   });
 
-  // ---- ARSENAL (17 Weapons!) ----
+  // ---- ARSENAL (21 Weapons + Skip Go!) ----
   function buildArsenalGrid() {
     const grid = $('arsenal-grid');
     grid.innerHTML = '';
     for (const w of WEAPONS) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'weapon-card';
+      btn.className = w.crateOnly ? 'weapon-card crate-legend' : 'weapon-card';
       btn.dataset.weaponId = w.id;
       btn.innerHTML = `
         <span class="w-icon">${w.icon}</span>
@@ -831,6 +831,10 @@ function initUI(game) {
 
   $('btn-train-reset').addEventListener('click', () => game.resetTrainingRange());
   $('btn-train-wind').addEventListener('click', () => game.cycleTrainingWind());
+  $('btn-train-crate').addEventListener('click', () => {
+    game.audio.ensureContext();
+    game.spawnTrainingCrate();
+  });
   $('btn-train-battle').addEventListener('click', () => game.startNewMatch());
   $('btn-train-collapse').addEventListener('click', () => {
     const body = $('train-body');
@@ -887,9 +891,9 @@ function initUI(game) {
     const active = game.getActiveNeuron();
     if (active) game.focusOn(active.x, active.y);
   });
-  $('btn-drop-crate').addEventListener('click', () => {
+  $('btn-cut-chute').addEventListener('click', () => {
     game.audio.ensureContext();
-    game.dropCrateOnDemand();
+    game.cutCrateParachutes();
   });
 
   function togglePause() {
@@ -950,7 +954,7 @@ function initUI(game) {
         { done: ck.moved, text: 'Походить (◀ ▶ или A/D)' },
         { done: ck.jumped, text: 'Прыжок (Q) или сальто (E)' },
         { done: ck.hitTarget, text: 'Прицел (▲ ▼) и выстрел в мишень' },
-        { done: ck.switchedWeapon, text: 'Сменить оружие (всего 17 видов!)' },
+        { done: ck.switchedWeapon, text: 'Сменить оружие (21 вид + легенды!)' },
         { done: ck.triggeredNode, text: 'Подорвать Синаптический узел' },
       ];
       $('train-checklist').innerHTML = items
@@ -1049,6 +1053,11 @@ function initUI(game) {
       }
     }
 
+    const cutBtn = $('btn-cut-chute');
+    const hasChute = typeof g.hasParachutingCrate === 'function' && g.hasParachutingCrate();
+    cutBtn.disabled = g.inLobby || g.phase === 'game_over' || !hasChute;
+    cutBtn.classList.toggle('chute-ready', hasChute && !g.inLobby && g.phase !== 'game_over');
+
     if (weapon && team) {
       $('hud-weapon-icon').textContent = weapon.icon;
       $('hud-weapon-name').textContent = weapon.short;
@@ -1077,9 +1086,12 @@ function initUI(game) {
         if (!card) continue;
         const a = team.ammo[w.id] || 0;
         card.classList.toggle('selected', w.id === g.selectedWeaponId);
+        card.classList.toggle('crate-locked', !!w.crateOnly && a <= 0);
         card.disabled = !isMyTurn || a <= 0;
         const ammoEl = card.querySelector(`[data-ammo-for="${w.id}"]`);
-        if (ammoEl) ammoEl.textContent = Number.isFinite(a) ? `×${a}` : '∞';
+        if (ammoEl) {
+          ammoEl.textContent = Number.isFinite(a) ? (w.crateOnly && a <= 0 ? '★0' : `×${a}`) : '∞';
+        }
       }
 
       const humanActive = isMyTurn && (g.phase === 'aiming' || g.phase === 'charging');
@@ -1092,24 +1104,32 @@ function initUI(game) {
       $('btn-walk-right').disabled = !canMove;
       $('btn-aim-up').disabled = !humanActive;
       $('btn-aim-down').disabled = !humanActive;
-      $('btn-drop-crate').disabled =
-        g.inLobby || g.phase === 'game_over' || (g.isOnline && !g.isLocalControllerForActive());
 
       fireBtn.textContent = hasSheep
         ? '💥 Подорвать!'
-        : weapon.category === 'girder'
-          ? '🧱 Тап — мост'
-          : weapon.category === 'target' || weapon.category === 'teleport'
-            ? '🎯 Тап по карте'
-            : weapon.category === 'homing' && !g.homingTarget
-              ? '🎯 Тап — маяк'
-              : weapon.category === 'utility_rope'
-                ? active.rope.active
-                  ? '✂️ Отцепить'
-                  : '🪝 Захват'
-                : weapon.chargeable
-                  ? '🔥 Огонь'
-                  : '⚡ Выстрел';
+        : weapon.category === 'donkey'
+          ? '🗿 Тап — сброс'
+          : weapon.category === 'skip'
+            ? '⏭️ Пропустить'
+            : weapon.category === 'armageddon'
+              ? '☄️ Армагеддон!'
+              : weapon.category === 'vampire'
+                ? '🧛 Луч вампира'
+                : weapon.category === 'mad_herd'
+                  ? '🐃 Выпустить рой'
+                  : weapon.category === 'girder'
+                    ? '🧱 Тап — мост'
+                    : weapon.category === 'target' || weapon.category === 'teleport'
+                      ? '🎯 Тап по карте'
+                      : weapon.category === 'homing' && !g.homingTarget
+                        ? '🎯 Тап — маяк'
+                        : weapon.category === 'utility_rope'
+                          ? active.rope.active
+                            ? '✂️ Отцепить'
+                            : '🪝 Захват'
+                          : weapon.chargeable
+                            ? '🔥 Огонь'
+                            : '⚡ Выстрел';
     }
   }
 

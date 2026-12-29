@@ -21,7 +21,8 @@ const ALLOWED_ACTIONS = new Set([
   'bazooka', 'homing', 'grenade', 'cluster', 'banana',
   'shotgun', 'bat', 'flamethrower', 'mine', 'dynamite',
   'sheep', 'airstrike', 'girder', 'rope', 'drill',
-  'supernova', 'teleport', 'timeout',
+  'supernova', 'teleport', 'donkey', 'armageddon',
+  'mad_herd', 'vampire_ray', 'skip', 'timeout',
 ]);
 
 const ALLOWED_MAPS = new Set([

@@ -295,6 +295,7 @@ select {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 8px 12px;
+  contain: layout style paint;
 }
 
 .hud-turn-box {
@@ -668,6 +669,7 @@ select {
   left: 14px;
   width: min(490px, calc(100vw - 28px));
   max-height: 54vh;
+  overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   background: var(--surface-elev);
@@ -676,6 +678,7 @@ select {
   border-radius: 18px;
   padding: 14px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  contain: layout style paint;
 }
 
 .arsenal-head {
@@ -693,7 +696,7 @@ select {
 
 .arsenal-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 7px;
 }
 
@@ -701,6 +704,7 @@ select {
   display: flex;
   align-items: center;
   gap: 9px;
+  min-width: 0;
   padding: 9px 11px;
   border-radius: 11px;
   border: 1px solid var(--border);
@@ -719,13 +723,38 @@ select {
   background: rgba(56, 217, 192, 0.16);
 }
 
+.weapon-card.crate-legend {
+  border-color: rgba(245, 158, 11, 0.48);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(254, 240, 138, 0.04));
+}
+
+.weapon-card.crate-legend .w-tag {
+  color: #fbbf24;
+  font-weight: 700;
+}
+
+.weapon-card.crate-legend .w-ammo {
+  color: #fef08a;
+  font-weight: 700;
+}
+
+.weapon-card.crate-legend.selected {
+  border-color: #fef08a;
+  background: rgba(245, 158, 11, 0.28);
+}
+
 .weapon-card:disabled {
   opacity: 0.36;
   cursor: not-allowed;
 }
 
+.weapon-card.crate-locked:disabled {
+  opacity: 0.52;
+}
+
 .w-icon {
   font-size: 1.25rem;
+  flex-shrink: 0;
 }
 
 .w-meta {
@@ -733,18 +762,23 @@ select {
   justify-content: space-between;
   align-items: center;
   width: 100%;
+  min-width: 0;
   gap: 6px;
 }
 
 .w-name {
   font-weight: 700;
   font-size: 0.83rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .w-ammo {
   font-family: var(--font-mono);
   font-size: 0.76rem;
   color: var(--text-muted);
+  flex-shrink: 0;
 }
 
 .arsenal-desc {
@@ -865,6 +899,7 @@ select {
 
 .train-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
   padding-top: 4px;
   border-top: 1px solid var(--border);
@@ -873,7 +908,7 @@ select {
 .train-actions .btn {
   white-space: nowrap;
   padding: 6px 8px;
-  font-size: 0.76rem;
+  font-size: 0.75rem;
 }
 
 /* ==================== BULLETPROOF FIXED OVERLAY MODALS (DESKTOP + PHONE) ==================== */
@@ -905,6 +940,7 @@ select {
   background: var(--surface-solid);
   color: var(--text);
   box-shadow: 0 28px 70px rgba(0, 0, 0, 0.62);
+  contain: layout style paint;
 }
 
 .modal-card-sm {
@@ -1366,16 +1402,24 @@ kbd {
   background: rgba(56, 189, 248, 0.28);
 }
 
-.btn-crate-drop {
-  border-color: rgba(254, 240, 138, 0.45);
-  color: #fef08a;
+.btn-chute-cut {
+  border-color: var(--border);
+  color: var(--text-muted);
   font-weight: 700;
   white-space: nowrap;
 }
 
-.btn-crate-drop:hover:not(:disabled) {
-  background: rgba(254, 240, 138, 0.16);
+.btn-chute-cut.chute-ready {
   border-color: rgba(254, 240, 138, 0.72);
+  color: #fef08a;
+  background: rgba(245, 158, 11, 0.22);
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.32);
+  animation: pulseTimer 0.72s ease-in-out infinite alternate;
+}
+
+.btn-chute-cut.chute-ready:hover:not(:disabled) {
+  background: rgba(245, 158, 11, 0.34);
+  border-color: #fef08a;
 }
 
 .pill-group-maps {
@@ -1386,7 +1430,7 @@ kbd {
   .pill-group-maps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .btn-crate-drop {
+  .btn-chute-cut {
     padding: 6px 8px;
     font-size: 0.76rem;
   }

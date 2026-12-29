@@ -18,7 +18,8 @@ class BotAI {
 
   startTurn(neuron, game) {
     this.reset();
-    const diff = BOT_DIFFICULTIES[game.settings.botDifficulty] || BOT_DIFFICULTIES.tactician;
+    const diffKey = game._activeSetting ? game._activeSetting('botDifficulty') : game.settings.botDifficulty;
+    const diff = BOT_DIFFICULTIES[diffKey] || BOT_DIFFICULTIES.tactician;
     this.state = 'thinking';
     this.timer = diff.thinkMs / 1000;
     this.plan = null;
@@ -29,7 +30,8 @@ class BotAI {
     const input = { left: false, right: false, up: false, down: false, charging: false };
     if (!neuron || !neuron.alive || neuron.dying) return input;
 
-    const diff = BOT_DIFFICULTIES[game.settings.botDifficulty] || BOT_DIFFICULTIES.tactician;
+    const diffKey = game._activeSetting ? game._activeSetting('botDifficulty') : game.settings.botDifficulty;
+    const diff = BOT_DIFFICULTIES[diffKey] || BOT_DIFFICULTIES.tactician;
 
     if (this.state === 'thinking') {
       this.timer -= dt;
@@ -42,8 +44,9 @@ class BotAI {
         }
         // Optionally activate Overdrive on strong plans
         const team = game.teams[neuron.teamIndex];
+        const synOn = game._activeSetting ? game._activeSetting('synapseFeatures') : game.settings.synapseFeatures;
         if (
-          game.settings.synapseFeatures &&
+          synOn &&
           team.charge >= 100 &&
           !game.overdriveArmed &&
           this.plan.weaponId !== 'shotgun' &&
@@ -98,10 +101,18 @@ class BotAI {
         this.state = 'done';
         return input;
       }
-      if (this.plan.weaponId === 'airstrike') {
+      if (this.plan.weaponId === 'airstrike' || this.plan.weaponId === 'donkey') {
         this.timer -= dt;
         if (this.timer <= 0) {
           game.fireTargetWeapon(this.plan.targetX, this.plan.targetY);
+          this.state = 'done';
+        }
+        return input;
+      }
+      if (this.plan.weaponId === 'armageddon') {
+        this.timer -= dt;
+        if (this.timer <= 0) {
+          game.fireCurrentWeapon(1.0);
           this.state = 'done';
         }
         return input;
@@ -202,6 +213,40 @@ class BotAI {
     scoredTargets.sort((a, b) => b.priority - a.priority);
 
     const bestTarget = scoredTargets[0].target;
+
+    // 0. Use picked-up crate-only legendary weapons!
+    if (!forceWeapon && Math.random() < Math.max(0.45, diff.useSpecials)) {
+      if ((team.ammo.donkey || 0) > 0 && !game.terrain.isCavern) {
+        return {
+          weaponId: 'donkey',
+          targetX: bestTarget.x + this._botRand(-18, 18),
+          targetY: bestTarget.y,
+          walkDir: 0,
+          walkTime: 0,
+        };
+      }
+      if ((team.ammo.armageddon || 0) > 0 && !game.terrain.isCavern) {
+        return {
+          weaponId: 'armageddon',
+          angle: neuron.aimAngle,
+          power: 1,
+          walkDir: 0,
+          walkTime: 0,
+        };
+      }
+      if ((team.ammo.vampire_ray || 0) > 0 && scoredTargets[0].dist < 680) {
+        const ray = game.terrain.raycast(neuron.x, neuron.y - 4, bestTarget.x, bestTarget.y - 4, 3);
+        if (!ray.hit) {
+          return {
+            weaponId: 'vampire_ray',
+            angle: Math.atan2(bestTarget.y - neuron.y, bestTarget.x - neuron.x),
+            power: 1,
+            walkDir,
+            walkTime,
+          };
+        }
+      }
+    }
 
     // 1. Check direct line-of-sight for Shotgun (especially great at close/medium range)
     if (!forceWeapon || forceWeapon === 'shotgun') {

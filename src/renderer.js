@@ -1,5 +1,5 @@
 // ============================================================================
-// NEUROMORPHIA: SYNAPSE WARS — Sleek Bioluminescent Neuron & 17-Weapon Renderer
+// NEUROMORPHIA: SYNAPSE WARS — Sleek Bioluminescent Neuron & 22-Action Renderer
 // ============================================================================
 
 class GameRenderer {
@@ -10,6 +10,13 @@ class GameRenderer {
     this.dpr = 1;
     this.viewW = 1280;
     this.viewH = 720;
+
+    // Cached gradients & reusable typed buffers for zero-GC 60 FPS rendering
+    this._bgGradCache = { key: '', grad: null };
+    this._rayGradCache = { key: '', grad: null };
+    this._waterGradCache = { key: '', grad: null };
+    this._wavePtsX = new Float32Array(256);
+    this._wavePtsY = new Float32Array(256);
 
     this.bgNodes = Array.from({ length: 36 }, () => ({
       x: Math.random() * WORLD_WIDTH,
@@ -52,6 +59,8 @@ class GameRenderer {
     this.dpr = highDpi ? Math.min(window.devicePixelRatio || 1, 2) : 1;
     this.canvas.width = Math.round(this.viewW * this.dpr);
     this.canvas.height = Math.round(this.viewH * this.dpr);
+    this._bgGradCache.key = '';
+    this._rayGradCache.key = '';
   }
 
   render(game, dt) {
@@ -63,12 +72,17 @@ class GameRenderer {
     ctx.save();
     ctx.scale(this.dpr, this.dpr);
 
-    // 1. Living Depth Background
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, this.viewH);
-    bgGrad.addColorStop(0, theme.bgTop);
-    bgGrad.addColorStop(0.55, theme.bgMid);
-    bgGrad.addColorStop(1, theme.bgBot);
-    ctx.fillStyle = bgGrad;
+    // 1. Living Depth Background (cached gradient)
+    const bgKey = `${theme.id}:${this.viewW}:${this.viewH}`;
+    if (this._bgGradCache.key !== bgKey) {
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, this.viewH);
+      bgGrad.addColorStop(0, theme.bgTop);
+      bgGrad.addColorStop(0.55, theme.bgMid);
+      bgGrad.addColorStop(1, theme.bgBot);
+      this._bgGradCache.key = bgKey;
+      this._bgGradCache.grad = bgGrad;
+    }
+    ctx.fillStyle = this._bgGradCache.grad;
     ctx.fillRect(0, 0, this.viewW, this.viewH);
 
     if (s.ambientWeb) {
@@ -80,13 +94,30 @@ class GameRenderer {
     const shakeX = s.shakeAndSlowmo ? cam.shakeX : 0;
     const shakeY = s.shakeAndSlowmo ? cam.shakeY : 0;
 
+    // Visible world bounds for viewport-clipped terrain & water blitting
+    const halfVisW = (this.viewW * 0.5) / cam.zoom + 64;
+    const halfVisH = (this.viewH * 0.5) / cam.zoom + 64;
+    const visLeft = cam.x - halfVisW;
+    const visRight = cam.x + halfVisW;
+    const visTop = cam.y - halfVisH;
+    const visBottom = cam.y + halfVisH;
+
     ctx.save();
     ctx.translate(this.viewW * 0.5 + shakeX, this.viewH * 0.5 + shakeY);
     ctx.scale(cam.zoom, cam.zoom);
     ctx.translate(-cam.x, -cam.y);
 
-    this._drawWindMotes(ctx, game, theme, dt);
-    ctx.drawImage(game.terrain.canvas, 0, 0);
+    this._drawWindMotes(ctx, game, theme, dt, visLeft, visRight);
+
+    // Viewport-clipped terrain blit (avoids drawing offscreen pixels when zoomed)
+    const sx = Math.max(0, Math.floor(visLeft));
+    const sy = Math.max(0, Math.floor(visTop));
+    const ex = Math.min(WORLD_WIDTH, Math.ceil(visRight));
+    const ey = Math.min(WORLD_HEIGHT, Math.ceil(visBottom));
+    if (ex > sx && ey > sy) {
+      ctx.drawImage(game.terrain.canvas, sx, sy, ex - sx, ey - sy, sx, sy, ex - sx, ey - sy);
+    }
+
     this._drawCraterEmbers(ctx, game.particles);
 
     if (s.synapseFeatures || game.isTraining) {
@@ -98,7 +129,7 @@ class GameRenderer {
     this._drawMines(ctx, game, s.glow);
     this._drawCrates(ctx, game, s.glow);
 
-    // Running Sheep Bio-Critters!
+    // Running Sheep & Mad Herd Chargers!
     this._drawSheeps(ctx, game, s.glow);
 
     const active = game.getActiveNeuron();
@@ -117,7 +148,7 @@ class GameRenderer {
       this._drawNeuron(ctx, n, n === active, game, s.glow);
     }
 
-    // Aiming Reticle, Degree Readout, Girder Preview & Portal-Aware Trajectory
+    // Aiming Reticle, Degree Readout, Girder/Monolith Preview & Portal-Aware Trajectory
     if (active && active.alive && !active.dying && (game.phase === 'aiming' || game.phase === 'charging')) {
       const canShow = game.isLocalHumanTurn();
       if (canShow || game.phase === 'charging') {
@@ -126,11 +157,30 @@ class GameRenderer {
     }
 
     this._drawProjectiles(ctx, game, s.glow);
+    this._drawMonoliths(ctx, game, s.glow);
     this._drawParticles(ctx, game.particles, s.glow);
-    this._drawWater(ctx, game, theme, s.waterDetail, dt);
+    this._drawWater(ctx, game, theme, s.waterDetail, dt, visLeft, visRight);
     this._drawFloatingTexts(ctx, game.particles);
 
     ctx.restore();
+
+    if (game.armageddonFlash > 0) {
+      const intensity = clamp(game.armageddonFlash / 2.8, 0, 1);
+      const pulse = (0.18 + Math.sin(this.time * 10) * 0.06) * intensity;
+      const armGrad = ctx.createRadialGradient(
+        this.viewW * 0.5,
+        this.viewH * 0.35,
+        this.viewW * 0.16,
+        this.viewW * 0.5,
+        this.viewH * 0.5,
+        this.viewW * 0.7
+      );
+      armGrad.addColorStop(0, 'rgba(249, 115, 22, 0)');
+      armGrad.addColorStop(0.7, `rgba(234, 88, 12, ${pulse * 0.7})`);
+      armGrad.addColorStop(1, `rgba(220, 38, 38, ${pulse})`);
+      ctx.fillStyle = armGrad;
+      ctx.fillRect(0, 0, this.viewW, this.viewH);
+    }
 
     if (game.overdriveArmed) {
       const pulse = 0.14 + Math.sin(this.time * 7) * 0.05;
@@ -155,10 +205,15 @@ class GameRenderer {
   _drawDistantCorticalSilhouettes(ctx, game, theme) {
     const cam = game.camera;
     ctx.save();
-    const rayGrad = ctx.createLinearGradient(this.viewW * 0.25, 0, this.viewW * 0.55, this.viewH);
-    rayGrad.addColorStop(0, theme.light ? 'rgba(255,255,255,0.22)' : 'rgba(110, 235, 235, 0.05)');
-    rayGrad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = rayGrad;
+    const rayKey = `${theme.id}:${this.viewW}:${this.viewH}`;
+    if (this._rayGradCache.key !== rayKey) {
+      const rayGrad = ctx.createLinearGradient(this.viewW * 0.25, 0, this.viewW * 0.55, this.viewH);
+      rayGrad.addColorStop(0, theme.light ? 'rgba(255,255,255,0.22)' : 'rgba(110, 235, 235, 0.05)');
+      rayGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      this._rayGradCache.key = rayKey;
+      this._rayGradCache.grad = rayGrad;
+    }
+    ctx.fillStyle = this._rayGradCache.grad;
     ctx.beginPath();
     ctx.moveTo(this.viewW * 0.12, 0);
     ctx.lineTo(this.viewW * 0.42, 0);
@@ -171,12 +226,12 @@ class GameRenderer {
       { depth: 0.18, yBase: this.viewH * 0.66, amp: 52, freq: 0.0055, alpha: theme.light ? 0.14 : 0.22 },
       { depth: 0.32, yBase: this.viewH * 0.76, amp: 42, freq: 0.0082, alpha: theme.light ? 0.18 : 0.28 },
     ];
+    ctx.fillStyle = theme.tissueCore;
     for (const L of layers) {
-      ctx.fillStyle = theme.tissueCore;
       ctx.globalAlpha = L.alpha;
       ctx.beginPath();
       ctx.moveTo(0, this.viewH);
-      for (let x = 0; x <= this.viewW + 40; x += 32) {
+      for (let x = 0; x <= this.viewW + 40; x += 36) {
         const wx = x + cam.x * L.depth;
         const y =
           L.yBase +
@@ -193,62 +248,107 @@ class GameRenderer {
 
   _drawAmbientWeb(ctx, game, theme, dt) {
     const cam = game.camera;
+    const halfW = this.viewW * 0.5;
+    const halfH = this.viewH * 0.5;
     ctx.save();
+
+    // Batched edges in a single stroke path (~120x fewer draw calls!)
     ctx.strokeStyle = theme.ambientWeb;
     ctx.lineWidth = 1.1;
-
-    for (const edge of this.bgEdges) {
+    ctx.beginPath();
+    for (let i = 0; i < this.bgEdges.length; i++) {
+      const edge = this.bgEdges[i];
       edge.pulseT = (edge.pulseT + dt * edge.speed) % 1;
-      const ax = (edge.a.x - cam.x) * edge.a.depth + this.viewW * 0.5;
-      const ay = (edge.a.y - cam.y) * edge.a.depth + this.viewH * 0.5;
-      const bx = (edge.b.x - cam.x) * edge.b.depth + this.viewW * 0.5;
-      const by = (edge.b.y - cam.y) * edge.b.depth + this.viewH * 0.5;
-      ctx.beginPath();
+      const ax = (edge.a.x - cam.x) * edge.a.depth + halfW;
+      const ay = (edge.a.y - cam.y) * edge.a.depth + halfH;
+      const bx = (edge.b.x - cam.x) * edge.b.depth + halfW;
+      const by = (edge.b.y - cam.y) * edge.b.depth + halfH;
       ctx.moveTo(ax, ay);
       ctx.lineTo(bx, by);
-      ctx.stroke();
+    }
+    ctx.stroke();
 
-      const px = lerp(ax, bx, edge.pulseT);
-      const py = lerp(ay, by, edge.pulseT);
-      ctx.fillStyle = theme.ambientPulse;
-      ctx.beginPath();
+    // Batched edge pulses in a single fill path
+    ctx.fillStyle = theme.ambientPulse;
+    ctx.beginPath();
+    for (let i = 0; i < this.bgEdges.length; i++) {
+      const edge = this.bgEdges[i];
+      const ax = (edge.a.x - cam.x) * edge.a.depth + halfW;
+      const ay = (edge.a.y - cam.y) * edge.a.depth + halfH;
+      const bx = (edge.b.x - cam.x) * edge.b.depth + halfW;
+      const by = (edge.b.y - cam.y) * edge.b.depth + halfH;
+      const px = ax + (bx - ax) * edge.pulseT;
+      const py = ay + (by - ay) * edge.pulseT;
+      ctx.moveTo(px + 2.0, py);
       ctx.arc(px, py, 2.0, 0, Math.PI * 2);
-      ctx.fill();
     }
+    ctx.fill();
 
-    for (const node of this.bgNodes) {
-      const nx = (node.x - cam.x) * node.depth + this.viewW * 0.5;
-      const ny = (node.y - cam.y) * node.depth + this.viewH * 0.5;
-      const glowR = node.r * (0.9 + Math.sin(this.time * 1.6 + node.phase) * 0.25);
-      ctx.fillStyle = theme.ambientWeb;
-      ctx.beginPath();
-      ctx.arc(nx, ny, glowR * 2.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = theme.ambientPulse;
-      ctx.beginPath();
-      ctx.arc(nx, ny, glowR * 0.65, 0, Math.PI * 2);
-      ctx.fill();
+    // Batched outer halos + inner cores for ambient nodes
+    ctx.fillStyle = theme.ambientWeb;
+    ctx.beginPath();
+    for (let i = 0; i < this.bgNodes.length; i++) {
+      const node = this.bgNodes[i];
+      const nx = (node.x - cam.x) * node.depth + halfW;
+      const ny = (node.y - cam.y) * node.depth + halfH;
+      const glowR = node.r * (0.9 + Math.sin(this.time * 1.6 + node.phase) * 0.25) * 2.2;
+      ctx.moveTo(nx + glowR, ny);
+      ctx.arc(nx, ny, glowR, 0, Math.PI * 2);
     }
+    ctx.fill();
+
+    ctx.fillStyle = theme.ambientPulse;
+    ctx.beginPath();
+    for (let i = 0; i < this.bgNodes.length; i++) {
+      const node = this.bgNodes[i];
+      const nx = (node.x - cam.x) * node.depth + halfW;
+      const ny = (node.y - cam.y) * node.depth + halfH;
+      const coreR = node.r * (0.9 + Math.sin(this.time * 1.6 + node.phase) * 0.25) * 0.65;
+      ctx.moveTo(nx + coreR, ny);
+      ctx.arc(nx, ny, coreR, 0, Math.PI * 2);
+    }
+    ctx.fill();
     ctx.restore();
   }
 
-  _drawWindMotes(ctx, game, theme, dt) {
-    const count = Math.max(12, Math.floor(this.windMotes.length * clamp(game.settings.particlesMult, 0.3, 1.4)));
-    ctx.save();
-    ctx.fillStyle = theme.windParticle;
-    for (let i = 0; i < count && i < this.windMotes.length; i++) {
+  _drawWindMotes(ctx, game, theme, dt, visLeft = -100, visRight = WORLD_WIDTH + 100) {
+    const count = Math.min(
+      this.windMotes.length,
+      Math.max(12, Math.floor(this.windMotes.length * clamp(game.settings.particlesMult, 0.3, 1.4)))
+    );
+    const wl = game.visualWaterLevel ?? game.waterLevel;
+    for (let i = 0; i < count; i++) {
       const m = this.windMotes[i];
       m.x += (game.wind * 0.48 + Math.sin(this.time + m.phase) * 8) * dt;
       m.y += (Math.cos(this.time * 0.9 + m.phase) * 10 - 3) * dt;
       if (m.x < 0) m.x += WORLD_WIDTH;
       if (m.x > WORLD_WIDTH) m.x -= WORLD_WIDTH;
-      if (m.y < 30) m.y = game.waterLevel - 40;
-      if (m.y > game.waterLevel - 20) m.y = 40;
-      ctx.globalAlpha = m.alpha;
-      ctx.beginPath();
-      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
-      ctx.fill();
+      if (m.y < 30) m.y = wl - 40;
+      if (m.y > wl - 20) m.y = 40;
     }
+
+    // Two batched alpha passes instead of 64 separate fill calls
+    ctx.save();
+    ctx.fillStyle = theme.windParticle;
+    ctx.globalAlpha = 0.28;
+    ctx.beginPath();
+    for (let i = 0; i < count; i++) {
+      const m = this.windMotes[i];
+      if (m.alpha >= 0.42 || m.x < visLeft || m.x > visRight) continue;
+      ctx.moveTo(m.x + m.r, m.y);
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+    }
+    ctx.fill();
+
+    ctx.globalAlpha = 0.54;
+    ctx.beginPath();
+    for (let i = 0; i < count; i++) {
+      const m = this.windMotes[i];
+      if (m.alpha < 0.42 || m.x < visLeft || m.x > visRight) continue;
+      ctx.moveTo(m.x + m.r, m.y);
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+    }
+    ctx.fill();
     ctx.restore();
   }
 
@@ -402,56 +502,116 @@ class GameRenderer {
     ctx.save();
     for (const sh of game.sheeps) {
       if (!sh.alive) continue;
+      const isCharger = sh.variant === 'charger';
       ctx.save();
       ctx.translate(sh.x, sh.y);
       ctx.scale(sh.dir, 1);
 
-      if (glow) {
-        ctx.fillStyle = 'rgba(240, 171, 252, 0.3)';
+      if (isCharger) {
+        // Mad Herd Electric Bio-Charger (rapid horned synaptic bull!)
+        if (glow) {
+          ctx.fillStyle = 'rgba(56, 242, 216, 0.34)';
+          ctx.beginPath();
+          ctx.arc(0, 0, 24, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const bounce = Math.abs(Math.sin(sh.phase)) * 2.8;
+        // Sleek muscular electric capsule body
+        const bGrad = ctx.createLinearGradient(-10, -8, 12, 8);
+        bGrad.addColorStop(0, '#0f2938');
+        bGrad.addColorStop(0.55, '#14b8a6');
+        bGrad.addColorStop(1, '#38f2d8');
+        ctx.fillStyle = bGrad;
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1.7;
         ctx.beginPath();
-        ctx.arc(0, 0, 22, 0, Math.PI * 2);
+        ctx.ellipse(0, -1 - bounce, 11.5, 7.6, -0.08, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
+
+        // Crackling dorsal surge ridge
+        ctx.strokeStyle = '#ecfeff';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-8, -6 - bounce);
+        ctx.lineTo(-3, -10 - bounce);
+        ctx.lineTo(1, -7 - bounce);
+        ctx.lineTo(6, -11 - bounce);
+        ctx.stroke();
+
+        // Glowing forward-swept energy horns!
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(8, -4 - bounce);
+        ctx.quadraticCurveTo(15, -10 - bounce, 17, -4 - bounce);
+        ctx.stroke();
+
+        // Fierce glowing eye
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(7.5, -2.5 - bounce, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rapid energetic charging strides
+        ctx.strokeStyle = '#38f2d8';
+        ctx.lineWidth = 2.3;
+        const leg = Math.sin(sh.phase) * 5.2;
+        ctx.beginPath();
+        ctx.moveTo(-5, 5);
+        ctx.lineTo(-5 + leg, 11.5);
+        ctx.moveTo(5, 5);
+        ctx.lineTo(5 - leg, 11.5);
+        ctx.stroke();
+      } else {
+        if (glow) {
+          ctx.fillStyle = 'rgba(240, 171, 252, 0.3)';
+          ctx.beginPath();
+          ctx.arc(0, 0, 22, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Cute glowing cloud-like Bio-Sheep body
+        ctx.fillStyle = '#fdf4ff';
+        ctx.strokeStyle = '#e879f9';
+        ctx.lineWidth = 1.8;
+        const bounce = Math.abs(Math.sin(sh.phase)) * 2.5;
+        ctx.beginPath();
+        ctx.arc(-4, -bounce, 7.5, 0, Math.PI * 2);
+        ctx.arc(3, -1 - bounce, 7.5, 0, Math.PI * 2);
+        ctx.arc(0, -5 - bounce, 6.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Tiny sleek face & ears
+        ctx.fillStyle = '#1e1b4b';
+        ctx.beginPath();
+        ctx.ellipse(9, -2 - bounce, 5.2, 4.5, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(10.5, -3.2 - bounce, 1.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Little running pads
+        ctx.strokeStyle = '#f0abfc';
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+        const leg = Math.sin(sh.phase) * 4;
+        ctx.beginPath();
+        ctx.moveTo(-4, 6);
+        ctx.lineTo(-4 + leg, 11);
+        ctx.moveTo(4, 6);
+        ctx.lineTo(4 - leg, 11);
+        ctx.stroke();
       }
-
-      // Cute glowing cloud-like Bio-Sheep body
-      ctx.fillStyle = '#fdf4ff';
-      ctx.strokeStyle = '#e879f9';
-      ctx.lineWidth = 1.8;
-      const bounce = Math.abs(Math.sin(sh.phase)) * 2.5;
-      ctx.beginPath();
-      ctx.arc(-4, -bounce, 7.5, 0, Math.PI * 2);
-      ctx.arc(3, -1 - bounce, 7.5, 0, Math.PI * 2);
-      ctx.arc(0, -5 - bounce, 6.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Tiny sleek face & ears
-      ctx.fillStyle = '#1e1b4b';
-      ctx.beginPath();
-      ctx.ellipse(9, -2 - bounce, 5.2, 4.5, 0.15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(10.5, -3.2 - bounce, 1.4, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Little running pads
-      ctx.strokeStyle = '#f0abfc';
-      ctx.lineWidth = 2.2;
-      ctx.lineCap = 'round';
-      const leg = Math.sin(sh.phase) * 4;
-      ctx.beginPath();
-      ctx.moveTo(-4, 6);
-      ctx.lineTo(-4 + leg, 11);
-      ctx.moveTo(4, 6);
-      ctx.lineTo(4 - leg, 11);
-      ctx.stroke();
 
       ctx.restore();
 
       ctx.font = '800 10.5px ui-monospace, monospace';
       ctx.textAlign = 'center';
-      ctx.fillStyle = sh.fuse < 1.5 ? '#ff786e' : '#f0abfc';
+      ctx.fillStyle = sh.fuse < 1.5 ? '#ff786e' : isCharger ? '#38f2d8' : '#f0abfc';
       ctx.fillText(Math.ceil(sh.fuse).toString(), sh.x, sh.y - 18);
     }
     ctx.restore();
@@ -610,15 +770,17 @@ class GameRenderer {
       const sway = c.parachuting ? Math.sin(c.bob) * 0.14 : 0;
       const cx = c.x;
       const cy = c.y + (c.parachuting ? Math.sin(c.bob * 1.4) * 2.5 : 0);
-      const col = c.kind === 'medkit' ? '#4ade80' : c.kind === 'overdrive' ? '#fef08a' : '#67e8f9';
+      const isWeapon = c.kind === 'weapon';
+      const col = c.kind === 'medkit' ? '#4ade80' : c.kind === 'overdrive' ? '#fef08a' : '#f59e0b';
+      const accentCol = isWeapon ? '#fef08a' : col;
 
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(sway);
 
       if (c.parachuting) {
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
-        ctx.lineWidth = 1.1;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
+        ctx.lineWidth = 1.15;
         ctx.beginPath();
         ctx.moveTo(-9, -9);
         ctx.lineTo(-19, -30);
@@ -631,21 +793,36 @@ class GameRenderer {
         const canopyG = ctx.createRadialGradient(0, -34, 2, 0, -30, 22);
         canopyG.addColorStop(0, '#ffffff');
         canopyG.addColorStop(0.5, col);
-        canopyG.addColorStop(1, 'rgba(0,0,0,0.15)');
+        canopyG.addColorStop(1, 'rgba(0,0,0,0.18)');
         ctx.fillStyle = canopyG;
-        ctx.globalAlpha = 0.62;
+        ctx.globalAlpha = 0.7;
         ctx.beginPath();
         ctx.arc(0, -30, 20, Math.PI, 0);
         ctx.closePath();
         ctx.fill();
         ctx.globalAlpha = 1;
-        ctx.strokeStyle = col;
+        ctx.strokeStyle = accentCol;
         ctx.lineWidth = 1.6;
         ctx.stroke();
+
+        // Subtle animated ✂️ cut-chute hint pill above canopy
+        const badgeY = -58 + Math.sin(this.time * 5 + c.bob) * 2.2;
+        ctx.fillStyle = 'rgba(6, 16, 24, 0.78)';
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.65)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.roundRect(-17, badgeY - 9, 34, 16, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = '700 9.5px ui-monospace, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText('✂️ K', 0, badgeY - 0.5);
       } else {
         const beamG = ctx.createLinearGradient(0, -48, 0, 10);
         beamG.addColorStop(0, 'rgba(0,0,0,0)');
-        beamG.addColorStop(1, `${col}33`);
+        beamG.addColorStop(1, `${col}38`);
         ctx.fillStyle = beamG;
         ctx.fillRect(-10, -48, 20, 58);
 
@@ -657,31 +834,39 @@ class GameRenderer {
 
       if (glow) {
         ctx.fillStyle = col;
-        ctx.globalAlpha = 0.22;
+        ctx.globalAlpha = isWeapon ? 0.28 : 0.22;
         ctx.beginPath();
-        ctx.arc(0, 0, 20, 0, Math.PI * 2);
+        ctx.arc(0, 0, isWeapon ? 23 : 20, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 1;
       }
 
       const podG = ctx.createLinearGradient(-12, -12, 12, 12);
-      podG.addColorStop(0, '#1e3444');
+      podG.addColorStop(0, isWeapon ? '#2b2214' : '#1e3444');
       podG.addColorStop(1, '#09151e');
       ctx.fillStyle = podG;
       ctx.strokeStyle = col;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = isWeapon ? 2.2 : 2;
       ctx.beginPath();
       ctx.roundRect(-12, -12, 24, 24, 6);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = col;
+      if (isWeapon) {
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.55)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(-9, -9, 18, 18, 4);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = accentCol;
       ctx.fillRect(-11, -11, 4, 2);
       ctx.fillRect(7, -11, 4, 2);
       ctx.fillRect(-11, 9, 4, 2);
       ctx.fillRect(7, 9, 4, 2);
 
-      ctx.fillStyle = col;
+      ctx.fillStyle = accentCol;
       ctx.font = '800 13px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -791,7 +976,10 @@ class GameRenderer {
 
     let idleTilt = 0;
     let idleBobY = Math.sin(n.breathPhase * 0.8) * 1.1;
-    if (n.idleAction === 'nibbling') {
+    if (n.skidding && !n.dying) {
+      idleTilt = -Math.sign(n.vx || n.facing) * 0.28;
+      idleBobY = 1.6;
+    } else if (n.idleAction === 'nibbling') {
       idleTilt = n.facing * (0.34 + Math.sin(n.idlePhase * 12) * 0.1);
       idleBobY = 2.6 + Math.abs(Math.sin(n.idlePhase * 12)) * 1.6;
     } else if (n.idleAction === 'thinking') {
@@ -1205,6 +1393,22 @@ class GameRenderer {
       ctx.beginPath();
       ctx.arc(25, 0, 3.2, 0, Math.PI * 2);
       ctx.fill();
+    } else if (weaponId === 'vampire_ray') {
+      // Sleek crimson-violet bio-siphon emitter
+      ctx.fillStyle = '#1c0c1b';
+      ctx.strokeStyle = '#ec4899';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(5, -4, 19, 8, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f472b6';
+      ctx.beginPath();
+      ctx.moveTo(23, -5.5);
+      ctx.lineTo(29, 0);
+      ctx.lineTo(23, 5.5);
+      ctx.closePath();
+      ctx.fill();
     } else if (weaponId === 'shotgun') {
       ctx.fillStyle = '#1c2b36';
       ctx.strokeStyle = w.color;
@@ -1244,9 +1448,10 @@ class GameRenderer {
       weaponId === 'grenade' ||
       weaponId === 'cluster' ||
       weaponId === 'banana' ||
-      weaponId === 'supernova'
+      weaponId === 'supernova' ||
+      weaponId === 'armageddon'
     ) {
-      const r = weaponId === 'supernova' ? 6.2 : 5.0;
+      const r = weaponId === 'supernova' || weaponId === 'armageddon' ? 6.2 : 5.0;
       ctx.fillStyle = w.color;
       ctx.beginPath();
       ctx.arc(15, 0, r, 0, Math.PI * 2);
@@ -1272,8 +1477,18 @@ class GameRenderer {
     const w = WEAPON_BY_ID[game.selectedWeaponId];
     if (!w) return;
 
-    // Map-tap placement preview for Air Strike, Teleport, Homing target, or Girder!
-    if (w.category === 'target' || w.category === 'teleport' || w.category === 'girder') {
+    // Skip Go & Armageddon need no directional crosshair
+    if (w.category === 'skip' || w.category === 'armageddon') {
+      return;
+    }
+
+    // Map-tap placement preview for Air Strike, Teleport, Girder, or Titanium Monolith!
+    if (
+      w.category === 'target' ||
+      w.category === 'teleport' ||
+      w.category === 'girder' ||
+      w.category === 'donkey'
+    ) {
       if (showReticle && game.mouseWorld) {
         const mx = game.mouseWorld.x;
         const my = game.mouseWorld.y;
@@ -1290,6 +1505,39 @@ class GameRenderer {
           ctx.fill();
           ctx.stroke();
           ctx.setLineDash([]);
+        } else if (w.category === 'donkey') {
+          // Vertical golden monolith drop corridor
+          const colGrad = ctx.createLinearGradient(mx, 0, mx, Math.max(my, 120));
+          colGrad.addColorStop(0, 'rgba(245, 158, 11, 0.06)');
+          colGrad.addColorStop(1, 'rgba(245, 158, 11, 0.28)');
+          ctx.fillStyle = colGrad;
+          ctx.fillRect(mx - 24, 0, 48, my + 24);
+
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([7, 5]);
+          ctx.beginPath();
+          ctx.moveTo(mx - 24, 0);
+          ctx.lineTo(mx - 24, my + 20);
+          ctx.moveTo(mx + 24, 0);
+          ctx.lineTo(mx + 24, my + 20);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Descending chevron pulse
+          const cy = ((this.time * 130) % Math.max(80, my));
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(mx - 12, cy - 8);
+          ctx.lineTo(mx, cy + 4);
+          ctx.lineTo(mx + 12, cy - 8);
+          ctx.stroke();
+
+          ctx.font = '800 11px ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#fef08a';
+          ctx.fillText('🗿 СБРОС МОНОЛИТА', mx, Math.max(24, my - 26));
         } else {
           ctx.strokeStyle = w.color;
           ctx.lineWidth = 2.2;
@@ -1304,8 +1552,41 @@ class GameRenderer {
             ctx.moveTo(mx, 0);
             ctx.lineTo(mx, my);
             ctx.stroke();
+            // Directional Air Strike sweep indicator matching neuron facing!
+            const dir = n.facing >= 0 ? 1 : -1;
+            ctx.strokeStyle = w.color;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.moveTo(mx - dir * 32, my - 34);
+            ctx.lineTo(mx + dir * 32, my - 34);
+            ctx.lineTo(mx + dir * 22, my - 41);
+            ctx.moveTo(mx + dir * 32, my - 34);
+            ctx.lineTo(mx + dir * 22, my - 27);
+            ctx.stroke();
           }
         }
+        ctx.restore();
+      }
+      return;
+    }
+
+    // Mad Herd / Sheep directional indicator
+    if (w.category === 'sheep' || w.category === 'mad_herd') {
+      if (showReticle) {
+        ctx.save();
+        const dir = n.facing >= 0 ? 1 : -1;
+        const ax = n.x + dir * 34;
+        const ay = n.y - 2;
+        ctx.strokeStyle = w.color;
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(ax + dir * 26, ay);
+        ctx.lineTo(ax + dir * 18, ay - 7);
+        ctx.moveTo(ax + dir * 26, ay);
+        ctx.lineTo(ax + dir * 18, ay + 7);
+        ctx.stroke();
         ctx.restore();
       }
       return;
@@ -1362,10 +1643,11 @@ class GameRenderer {
     }
 
     const aid = game.settings.trajectoryAid;
-    if (showReticle && aid !== 'off' && (w.chargeable || w.category === 'hitscan')) {
-      if (w.category === 'hitscan') {
-        const endX = n.x + Math.cos(n.aimAngle) * 280;
-        const endY = n.y + Math.sin(n.aimAngle) * 280;
+    if (showReticle && aid !== 'off' && (w.chargeable || w.category === 'hitscan' || w.category === 'vampire')) {
+      if (w.category === 'hitscan' || w.category === 'vampire') {
+        const rayRange = w.category === 'vampire' ? 760 : 280;
+        const endX = n.x + Math.cos(n.aimAngle) * rayRange;
+        const endY = n.y + Math.sin(n.aimAngle) * rayRange;
         const hit = game.terrain.raycast(
           n.x + Math.cos(n.aimAngle) * 18,
           n.y + Math.sin(n.aimAngle) * 18,
@@ -1373,8 +1655,8 @@ class GameRenderer {
           endY,
           3
         );
-        ctx.strokeStyle = `${w.color}88`;
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = `${w.color}99`;
+        ctx.lineWidth = w.category === 'vampire' ? 2.1 : 1.5;
         ctx.setLineDash([4, 6]);
         ctx.beginPath();
         ctx.moveTo(n.x + Math.cos(n.aimAngle) * 18, n.y + Math.sin(n.aimAngle) * 18);
@@ -1536,6 +1818,31 @@ class GameRenderer {
         ctx.beginPath();
         ctx.arc(5.5, 0, 2.2, 0, Math.PI * 2);
         ctx.fill();
+      } else if (p.type === 'armageddon') {
+        // Blazing Neuro-Armageddon plasma meteor!
+        const tailLen = 18 + Math.sin(this.time * 40 + p.x) * 6;
+        const mGrad = ctx.createLinearGradient(8, 0, -tailLen, 0);
+        mGrad.addColorStop(0, '#ffffff');
+        mGrad.addColorStop(0.35, '#fef08a');
+        mGrad.addColorStop(0.7, '#f97316');
+        mGrad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+        ctx.fillStyle = mGrad;
+        ctx.beginPath();
+        ctx.moveTo(6, -p.radius * 0.9);
+        ctx.lineTo(-tailLen, 0);
+        ctx.lineTo(6, p.radius * 0.9);
+        ctx.closePath();
+        ctx.fill();
+
+        const coreG = ctx.createRadialGradient(1, -1, 1, 0, 0, p.radius + 2);
+        coreG.addColorStop(0, '#ffffff');
+        coreG.addColorStop(0.45, '#fef08a');
+        coreG.addColorStop(0.85, '#f97316');
+        coreG.addColorStop(1, '#b91c1c');
+        ctx.fillStyle = coreG;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius + 1.5, 0, Math.PI * 2);
+        ctx.fill();
       } else if (p.type === 'banana' || p.type === 'subbanana') {
         // Golden Banana Bomb Crescent!
         ctx.fillStyle = '#facc15';
@@ -1607,6 +1914,106 @@ class GameRenderer {
     ctx.restore();
   }
 
+  _drawMonoliths(ctx, game, glow) {
+    if (!game.monoliths || game.monoliths.length === 0) return;
+    ctx.save();
+    for (const m of game.monoliths) {
+      if (!m.alive) continue;
+      ctx.save();
+      ctx.translate(m.x, m.y);
+
+      // Vertical golden speed streaks when plummeting fast
+      if (m.vy > 140) {
+        const streakLen = clamp(m.vy * 0.12, 24, 96);
+        const sGrad = ctx.createLinearGradient(0, -28, 0, -28 - streakLen);
+        sGrad.addColorStop(0, 'rgba(254, 240, 138, 0.7)');
+        sGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.strokeStyle = sGrad;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-18, -24);
+        ctx.lineTo(-18, -24 - streakLen * 0.85);
+        ctx.moveTo(0, -30);
+        ctx.lineTo(0, -30 - streakLen);
+        ctx.moveTo(18, -24);
+        ctx.lineTo(18, -24 - streakLen * 0.85);
+        ctx.stroke();
+      }
+
+      if (glow) {
+        const mg = ctx.createRadialGradient(0, 0, 8, 0, 0, 52);
+        mg.addColorStop(0, 'rgba(251, 191, 36, 0.55)');
+        mg.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.fillStyle = mg;
+        ctx.beginPath();
+        ctx.arc(0, 0, 52, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Sculpted Titanium-Obsidian Crystalline Obelisk
+      const bodyGrad = ctx.createLinearGradient(-24, -28, 24, 28);
+      bodyGrad.addColorStop(0, '#334155');
+      bodyGrad.addColorStop(0.45, '#1e293b');
+      bodyGrad.addColorStop(1, '#0b1120');
+      ctx.fillStyle = bodyGrad;
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-17, -28);
+      ctx.lineTo(17, -28);
+      ctx.lineTo(24, -14);
+      ctx.lineTo(22, 24);
+      ctx.lineTo(13, 28);
+      ctx.lineTo(-13, 28);
+      ctx.lineTo(-22, 24);
+      ctx.lineTo(-24, -14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner chamfer bevel highlight
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-13, -23);
+      ctx.lineTo(13, -23);
+      ctx.lineTo(18, -12);
+      ctx.lineTo(16, 20);
+      ctx.lineTo(-16, 20);
+      ctx.lineTo(-18, -12);
+      ctx.closePath();
+      ctx.stroke();
+
+      // Glowing neural monolith rune sigil
+      const runePulse = 0.72 + Math.sin(this.time * 12) * 0.28;
+      ctx.strokeStyle = '#fef08a';
+      ctx.globalAlpha = runePulse;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(0, -16);
+      ctx.lineTo(10, -2);
+      ctx.lineTo(0, 12);
+      ctx.lineTo(-10, -2);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.arc(0, -2, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Remaining slam pips across bottom rim
+      const pips = Math.max(0, m.bouncesLeft);
+      for (let i = 0; i < 5; i++) {
+        ctx.fillStyle = i < pips ? '#fef08a' : 'rgba(255,255,255,0.2)';
+        ctx.fillRect(-12 + i * 5.2, 21, 3.6, 3.2);
+      }
+
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   _drawParticles(ctx, ps, glow) {
     ctx.save();
 
@@ -1616,6 +2023,38 @@ class GameRenderer {
       ctx.beginPath();
       ctx.arc(sm.x, sm.y, sm.r, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Detached floating parachute canopies after parachute cut!
+    if (ps.canopies && ps.canopies.length > 0) {
+      for (const c of ps.canopies) {
+        const a = clamp(c.life / c.maxLife, 0, 1);
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.rot);
+        ctx.globalAlpha = a * 0.85;
+        ctx.fillStyle = c.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, 18, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+        // Dangling cut cords
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-14, 0);
+        ctx.lineTo(-10, 11);
+        ctx.moveTo(0, 0);
+        ctx.lineTo(2, 12);
+        ctx.moveTo(14, 0);
+        ctx.lineTo(9, 11);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
     }
 
     for (const r of ps.rings) {
@@ -1648,6 +2087,29 @@ class GameRenderer {
       ctx.fill();
     }
 
+    // Glowing Vampire Ray life-drain siphon orbs!
+    if (ps.drainOrbs && ps.drainOrbs.length > 0) {
+      for (const o of ps.drainOrbs) {
+        const a = clamp(o.life / o.maxLife, 0, 1);
+        ctx.globalAlpha = a;
+        if (glow) {
+          ctx.fillStyle = 'rgba(236, 72, 153, 0.36)';
+          ctx.beginPath();
+          ctx.arc(o.x, o.y, 10, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = o.color;
+        ctx.beginPath();
+        ctx.arc(o.x, o.y, 4.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(o.x - 1, o.y - 1, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
     for (const l of ps.lightnings) {
       const a = clamp(l.life / l.maxLife, 0, 1);
       ctx.globalAlpha = a;
@@ -1668,77 +2130,112 @@ class GameRenderer {
     ctx.restore();
   }
 
-  _drawWater(ctx, game, theme, detailed, dt) {
-    const wl = game.waterLevel;
+  _drawWater(ctx, game, theme, detailed, dt, visLeft = -200, visRight = WORLD_WIDTH + 200) {
+    const wl = Number.isFinite(game.visualWaterLevel) ? game.visualWaterLevel : game.waterLevel;
+    const minX = Math.max(-220, Math.floor(visLeft / 26) * 26 - 52);
+    const maxX = Math.min(WORLD_WIDTH + 220, Math.ceil(visRight / 26) * 26 + 52);
     ctx.save();
 
     if (detailed) {
       ctx.beginPath();
-      ctx.moveTo(-200, WORLD_HEIGHT + 300);
-      for (let x = -200; x <= WORLD_WIDTH + 200; x += 38) {
+      ctx.moveTo(minX, WORLD_HEIGHT + 300);
+      for (let x = minX; x <= maxX; x += 38) {
         const y = wl - 3.5 + Math.sin(x * 0.014 - this.time * 2.1) * 5.5;
         ctx.lineTo(x, y);
       }
-      ctx.lineTo(WORLD_WIDTH + 200, WORLD_HEIGHT + 300);
+      ctx.lineTo(maxX, WORLD_HEIGHT + 300);
       ctx.closePath();
       ctx.fillStyle = theme.waterTop;
       ctx.fill();
     }
 
-    ctx.beginPath();
-    ctx.moveTo(-200, WORLD_HEIGHT + 300);
-    for (let x = -200; x <= WORLD_WIDTH + 200; x += 26) {
+    // Single-pass visible-viewport wave height table (reused for body fill & foam crest!)
+    let count = 0;
+    const step = 26;
+    for (let x = minX; x <= maxX && count < 255; x += step) {
       const wave =
         Math.sin(x * 0.019 + this.time * 2.8) * 5 +
         Math.cos(x * 0.008 - this.time * 1.4) * 3;
-      ctx.lineTo(x, wl + wave);
+      this._wavePtsX[count] = x;
+      this._wavePtsY[count] = wl + wave;
+      count++;
     }
-    ctx.lineTo(WORLD_WIDTH + 200, WORLD_HEIGHT + 300);
+    if (count < 2) {
+      ctx.restore();
+      return;
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(this._wavePtsX[0], WORLD_HEIGHT + 300);
+    for (let i = 0; i < count; i++) {
+      ctx.lineTo(this._wavePtsX[i], this._wavePtsY[i]);
+    }
+    ctx.lineTo(this._wavePtsX[count - 1], WORLD_HEIGHT + 300);
     ctx.closePath();
 
-    const wGrad = ctx.createLinearGradient(0, wl, 0, WORLD_HEIGHT + 160);
-    wGrad.addColorStop(0, theme.waterTop);
-    wGrad.addColorStop(0.28, theme.waterMid);
-    wGrad.addColorStop(1, theme.waterDeep);
-    ctx.fillStyle = wGrad;
+    const wKey = `${theme.id}:${Math.round(wl)}`;
+    if (this._waterGradCache.key !== wKey) {
+      const wGrad = ctx.createLinearGradient(0, wl, 0, WORLD_HEIGHT + 160);
+      wGrad.addColorStop(0, theme.waterTop);
+      wGrad.addColorStop(0.28, theme.waterMid);
+      wGrad.addColorStop(1, theme.waterDeep);
+      this._waterGradCache.key = wKey;
+      this._waterGradCache.grad = wGrad;
+    }
+    ctx.fillStyle = this._waterGradCache.grad;
     ctx.fill();
 
     if (detailed) {
+      // Sub-surface caustic shimmer bands
       ctx.strokeStyle = theme.waterFoam;
-      ctx.globalAlpha = 0.28;
+      ctx.globalAlpha = 0.24;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      for (let x = -200; x <= WORLD_WIDTH + 200; x += 32) {
+      for (let i = 0; i < count; i++) {
+        const x = this._wavePtsX[i];
         const y = wl + 15 + Math.sin(x * 0.025 + this.time * 3.4) * 4;
-        if (x === -200) ctx.moveTo(x, y);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.13;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let i = 0; i < count; i++) {
+        const x = this._wavePtsX[i];
+        const y = wl + 34 + Math.cos(x * 0.017 - this.time * 2.3) * 5;
+        if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
 
+    // Reused surface foam line (zero redundant Math.sin/cos!)
     ctx.strokeStyle = game.suddenDeath ? '#fb7165' : theme.waterFoam;
     ctx.lineWidth = 2.4;
     ctx.beginPath();
-    for (let x = -200; x <= WORLD_WIDTH + 200; x += 26) {
-      const wave =
-        Math.sin(x * 0.019 + this.time * 2.8) * 5 +
-        Math.cos(x * 0.008 - this.time * 1.4) * 3;
-      if (x === -200) ctx.moveTo(x, wl + wave);
-      else ctx.lineTo(x, wl + wave);
+    ctx.moveTo(this._wavePtsX[0], this._wavePtsY[0]);
+    for (let i = 1; i < count; i++) {
+      ctx.lineTo(this._wavePtsX[i], this._wavePtsY[i]);
     }
     ctx.stroke();
 
     if (detailed) {
       ctx.fillStyle = theme.waterFoam;
-      for (const b of this.bubbles) {
+      ctx.globalAlpha = 0.34;
+      ctx.beginPath();
+      for (let i = 0; i < this.bubbles.length; i++) {
+        const b = this.bubbles[i];
         b.y -= b.spd * dt;
         if (b.y < 0) b.y = 140;
-        ctx.globalAlpha = clamp(b.y / 140, 0.1, 0.55);
-        ctx.beginPath();
-        ctx.arc(b.x, wl + 12 + b.y, b.r, 0, Math.PI * 2);
-        ctx.fill();
+        if (b.x < minX || b.x > maxX) continue;
+        const by = wl + 12 + b.y;
+        ctx.moveTo(b.x + b.r, by);
+        ctx.arc(b.x, by, b.r, 0, Math.PI * 2);
       }
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -1784,11 +2281,13 @@ class GameRenderer {
     ctx.roundRect(mx + 2, my + 2, mw - 4, mh - 4, 8);
     ctx.clip();
 
-    ctx.globalAlpha = 0.85;
-    ctx.drawImage(game.terrain.canvas, mx, my, mw, mh);
+    // Cached 176x88 minimap terrain (avoids downscaling 2000x1000 canvas 60x/sec!)
+    ctx.globalAlpha = 0.86;
+    ctx.drawImage(game.terrain.minimapCanvas || game.terrain.canvas, mx, my, mw, mh);
     ctx.globalAlpha = 1;
 
-    const wy = my + (game.waterLevel / WORLD_HEIGHT) * mh;
+    const wl = Number.isFinite(game.visualWaterLevel) ? game.visualWaterLevel : game.waterLevel;
+    const wy = my + (wl / WORLD_HEIGHT) * mh;
     ctx.fillStyle = theme.waterMid;
     ctx.fillRect(mx, wy, mw, mh - (wy - my));
 
@@ -1820,8 +2319,14 @@ class GameRenderer {
 
     for (const c of game.crates) {
       if (!c.alive) continue;
-      ctx.fillStyle = '#fef08a';
+      ctx.fillStyle = c.kind === 'weapon' ? '#f59e0b' : '#fef08a';
       ctx.fillRect(mx + (c.x / WORLD_WIDTH) * mw - 1.5, my + (c.y / WORLD_HEIGHT) * mh - 1.5, 3, 3);
+    }
+
+    for (const m of game.monoliths || []) {
+      if (!m.alive) continue;
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(mx + (m.x / WORLD_WIDTH) * mw - 2, my + (m.y / WORLD_HEIGHT) * mh - 3, 4, 6);
     }
 
     const cam = game.camera;

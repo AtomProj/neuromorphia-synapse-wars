@@ -18,11 +18,14 @@ class SynapseGame {
     this.projectiles = [];
     this.mines = [];
     this.sheeps = [];
+    this.monoliths = [];
     this.crates = [];
     this.synapseNodes = [];
     this.portals = [];
     this.gravestones = [];
     this.killFeed = [];
+    this._pairBumpCooldowns = new Map();
+    this._tabHidden = false;
 
     this.running = false;
     this.paused = false;
@@ -80,6 +83,7 @@ class SynapseGame {
     this.matchTime = 0;
     this.suddenDeath = false;
     this.waterLevel = WORLD_HEIGHT - 58;
+    this.visualWaterLevel = WORLD_HEIGHT - 58;
     this.wind = 0;
     this.activeBioEvent = BIO_EVENTS[0];
 
@@ -92,6 +96,8 @@ class SynapseGame {
     this.drillAngle = 0;
     this.pendingStrikes = [];
     this.pendingFlames = [];
+    this.pendingHerd = [];
+    this.armageddonFlash = 0;
     this.homingTarget = null;
     this.lastTickSec = -1;
     this.lastPlayerShot = null;
@@ -256,14 +262,18 @@ class SynapseGame {
     this.matchTime = 0;
     this.suddenDeath = false;
     this.waterLevel = WORLD_HEIGHT - 58;
+    this.visualWaterLevel = this.waterLevel;
     this.activeBioEvent = BIO_EVENTS[0];
     this.overdriveArmed = false;
     this.drillTimer = 0;
     this.pendingStrikes = [];
     this.pendingFlames = [];
+    this.pendingHerd = [];
+    this.armageddonFlash = 0;
     this.homingTarget = null;
     this.killFeed = [];
     this.lastPlayerShot = null;
+    this._pairBumpCooldowns.clear();
 
     this.trainingStats = { hits: 0, destroyed: 0, bestDmg: 0 };
     this.trainingChecklist = {
@@ -277,6 +287,7 @@ class SynapseGame {
     this.projectiles = [];
     this.mines = [];
     this.sheeps = [];
+    this.monoliths = [];
     this.crates = [];
     this.gravestones = [];
     this.particles.clear();
@@ -344,6 +355,7 @@ class SynapseGame {
     this._spawnTrainingTargets();
     this._spawnTrainingNodes();
     this._spawnPortals({ pAx: 485, pAy: 415, pBx: 1520, pBy: 350 });
+    this.crates.push(new NeuroCrate(410, 95, 'weapon'));
 
     this.wind = 0;
     this.selectedWeaponId = 'bazooka';
@@ -358,7 +370,7 @@ class SynapseGame {
     this.camera.targetZoom = this.renderer.viewW < 700 ? 0.62 : 0.85;
     this.camera.zoom = this.camera.targetZoom;
 
-    this.addKillFeed('🎯 Полигон (∞): все 17 видов оружия открыты! Тащите карту для обзора.');
+    this.addKillFeed('🎯 Полигон (∞): все 21 оружие (включая 4 из посылок)! Жмите ✂️ Парашют / K.');
     this._hideLobbyUI();
     this.syncHud();
   }
@@ -405,10 +417,15 @@ class SynapseGame {
     this.projectiles = [];
     this.mines = [];
     this.sheeps = [];
+    this.monoliths = [];
     this.pendingFlames = [];
+    this.pendingStrikes = [];
+    this.pendingHerd = [];
+    this.armageddonFlash = 0;
     this.homingTarget = null;
     this.crates = [];
     this.particles.clear();
+    this._pairBumpCooldowns.clear();
     const p = this.neurons.find((n) => !n.isTargetDummy);
     if (p) {
       p.alive = true;
@@ -418,17 +435,19 @@ class SynapseGame {
       p.y = this.terrain.findSurfaceY(260, 40, this.waterLevel - 20);
       p.vx = 0;
       p.vy = 0;
+      p.skidding = false;
       p.rope.active = false;
       this.activeNeuron = p;
     }
     this._spawnTrainingTargets();
     this._spawnTrainingNodes();
     this._spawnPortals({ pAx: 485, pAy: 415, pBx: 1520, pBy: 350 });
+    this.crates.push(new NeuroCrate(410, 95, 'weapon'));
     this.teams[0].charge = 100;
     this.phase = 'aiming';
     this.camera.manualPan = false;
     this.focusOn(480, 510);
-    this.addKillFeed('🔄 Полигон, мишени и порталы восстановлены!');
+    this.addKillFeed('🔄 Полигон, мишени, порталы и посылка восстановлены!');
     this.syncHud();
   }
 
@@ -518,19 +537,24 @@ class SynapseGame {
     this.matchTime = 0;
     this.suddenDeath = false;
     this.waterLevel = WORLD_HEIGHT - 58;
+    this.visualWaterLevel = this.waterLevel;
     this.activeBioEvent = BIO_EVENTS[0];
     this.overdriveArmed = false;
     this.drillTimer = 0;
     this.pendingStrikes = [];
     this.pendingFlames = [];
+    this.pendingHerd = [];
+    this.armageddonFlash = 0;
     this.homingTarget = null;
     this.killFeed = [];
     this.lastPlayerShot = null;
+    this._pairBumpCooldowns.clear();
     this.soloStats = { damage: 0, shots: 0, hits: 0, weaponCounts: {}, turnSummary: [] };
 
     this.projectiles = [];
     this.mines = [];
     this.sheeps = [];
+    this.monoliths = [];
     this.crates = [];
     this.gravestones = [];
     this.particles.clear();
@@ -603,7 +627,11 @@ class SynapseGame {
       const nodePts = this.terrain.findSynapseNodePoints(5, this.waterLevel, rng);
       for (const pt of nodePts) this.synapseNodes.push(new SynapseNode(pt.x, pt.y));
     }
+    this._spawnInitialMines(3, rng);
     this._spawnPortals();
+    if (this.settings.crateFrequency !== 'off') {
+      this._spawnCrate(false);
+    }
 
     this.camera.x = WORLD_WIDTH * 0.5;
     this.camera.y = WORLD_HEIGHT * 0.5;
@@ -611,9 +639,26 @@ class SynapseGame {
     this.camera.zoom = this.camera.targetZoom;
 
     this.currentTeamIdx = -1;
-    this.addKillFeed('🧠 Тащите карту для обзора врагов! 17 видов оружия в Арсенале.');
+    this.addKillFeed('🧠 Ищите посылки с уникальным оружием! Жмите ✂️ Парашют / K для быстрого сброса.');
     this._hideLobbyUI();
     this.nextTurn();
+  }
+
+  _spawnInitialMines(count, rngFn = null) {
+    const r = typeof rngFn === 'function' ? rngFn : nextRand;
+    const spots = this.terrain.findSpawnPoints(count + 8, this.waterLevel, r);
+    let placed = 0;
+    for (const sp of spots) {
+      if (placed >= count) break;
+      const tooCloseNeuron = this.neurons.some((n) => Math.hypot(n.x - sp.x, n.y - sp.y) < 115);
+      const tooCloseMine = this.mines.some((m) => Math.hypot(m.x - sp.x, m.y - sp.y) < 140);
+      if (tooCloseNeuron || tooCloseMine) continue;
+      const mine = new BioMine(sp.x, sp.y + 8, null, false);
+      mine.armed = true;
+      mine.armTimer = 0;
+      this.mines.push(mine);
+      placed++;
+    }
   }
 
   // ==================== ONLINE MULTIPLAYER (PvP & CO-OP) ====================
@@ -646,18 +691,23 @@ class SynapseGame {
     this.matchTime = 0;
     this.suddenDeath = false;
     this.waterLevel = WORLD_HEIGHT - 58;
+    this.visualWaterLevel = this.waterLevel;
     this.activeBioEvent = BIO_EVENTS[0];
     this.overdriveArmed = false;
     this.drillTimer = 0;
     this.pendingStrikes = [];
     this.pendingFlames = [];
+    this.pendingHerd = [];
+    this.armageddonFlash = 0;
     this.homingTarget = null;
     this.killFeed = [];
     this.lastPlayerShot = null;
+    this._pairBumpCooldowns.clear();
 
     this.projectiles = [];
     this.mines = [];
     this.sheeps = [];
+    this.monoliths = [];
     this.crates = [];
     this.gravestones = [];
     this.particles.clear();
@@ -717,7 +767,11 @@ class SynapseGame {
       const nodePts = this.terrain.findSynapseNodePoints(5, this.waterLevel, rng);
       for (const pt of nodePts) this.synapseNodes.push(new SynapseNode(pt.x, pt.y));
     }
+    this._spawnInitialMines(3, rng);
     this._spawnPortals();
+    if ((rs.crateFrequency || this.settings.crateFrequency) !== 'off') {
+      this._spawnCrate(false);
+    }
 
     this.camera.x = WORLD_WIDTH * 0.5;
     this.camera.y = WORLD_HEIGHT * 0.5;
@@ -811,8 +865,12 @@ class SynapseGame {
     this.waitingRemoteTurn = false;
     this.turnActionSent = true;
 
-    if (turnDoc.weaponId === 'timeout') {
-      this.addKillFeed(`⏱ ${n.name} пропустил ход (время вышло).`);
+    if (turnDoc.weaponId === 'timeout' || turnDoc.weaponId === 'skip') {
+      const msg =
+        turnDoc.weaponId === 'skip'
+          ? `⏭️ ${n.name} пропустил ход.`
+          : `⏱ ${n.name} пропустил ход (время вышло).`;
+      this.addKillFeed(msg);
       this.phase = 'resolving';
       this.resolveGrace = 0.5;
       this.resolveElapsed = 0;
@@ -840,7 +898,7 @@ class SynapseGame {
     n.aimAngle = Number(turnDoc.aimAngle) || n.aimAngle;
     n.facing = Math.cos(n.aimAngle) >= 0 ? 1 : -1;
 
-    if (w.category === 'target' || w.category === 'teleport' || w.category === 'girder') {
+    if (w.category === 'target' || w.category === 'teleport' || w.category === 'girder' || w.category === 'donkey') {
       if (turnDoc.targetPos) {
         this.fireTargetWeapon(turnDoc.targetPos.x, turnDoc.targetPos.y, true);
       }
@@ -907,6 +965,7 @@ class SynapseGame {
     this.overdriveArmed = false;
     this.drillTimer = 0;
     this.pendingFlames = [];
+    this.pendingHerd = [];
     this.pendingSecondShotAngle = null;
     this.lastTickSec = -1;
     this.camera.manualPan = false;
@@ -981,8 +1040,8 @@ class SynapseGame {
     this._rollWind();
 
     const crateFreq = this._activeSetting('crateFrequency');
-    const crateChance = crateFreq === 'frequent' ? 0.58 : crateFreq === 'normal' ? 0.34 : 0;
-    if (this.turnNumber > 1 && this.crates.length < 3 && nextRand() < crateChance) {
+    const crateChance = crateFreq === 'frequent' ? 0.72 : crateFreq === 'normal' ? 0.45 : 0;
+    if (this.turnNumber > 1 && this.crates.length < 4 && nextRand() < crateChance) {
       this._spawnCrate(false);
     }
 
@@ -1002,7 +1061,7 @@ class SynapseGame {
     team.nextNeuronCursor = (team.nextNeuronCursor + 1) % teamNeurons.length;
 
     const curW = WEAPON_BY_ID[this.selectedWeaponId];
-    if (!curW || (team.ammo[curW.id] || 0) <= 0) {
+    if (!curW || curW.id === 'skip' || (team.ammo[curW.id] || 0) <= 0) {
       this.selectedWeaponId = 'bazooka';
     }
     this.shotsLeftThisTurn = WEAPON_BY_ID[this.selectedWeaponId].shotsPerTurn || 1;
@@ -1167,7 +1226,7 @@ class SynapseGame {
     this.wind = randRange(-maxW, maxW) * this.activeBioEvent.windMult;
   }
 
-  _spawnCrate(preferViewport = false) {
+  _spawnCrate(preferViewport = false, forcedKind = null) {
     let minX = 180;
     let maxX = WORLD_WIDTH - 180;
     if (preferViewport && this.renderer && this.camera) {
@@ -1177,27 +1236,73 @@ class SynapseGame {
     }
     const spot = this.terrain.findCrateDropSpot(this.waterLevel, minX, maxX);
     const roll = nextRand();
-    const kind = roll < 0.42 ? 'medkit' : roll < 0.78 ? 'weapon' : 'overdrive';
+    const kind = forcedKind || (roll < 0.34 ? 'medkit' : roll < 0.8 ? 'weapon' : 'overdrive');
     const crate = new NeuroCrate(spot.x, spot.y, kind);
     this.crates.push(crate);
-    this.addKillFeed('📦 Сброшена Нейро-капсула!');
+    const label = kind === 'weapon' ? '★ Оружейная посылка на парашюте!' : '📦 Сброшена Нейро-капсула на парашюте!';
+    this.addKillFeed(label);
     return crate;
   }
 
-  dropCrateOnDemand() {
-    if (this.inLobby || this.paused || this.phase === 'game_over') return false;
-    if (this.isOnline && !this.isLocalControllerForActive()) return false;
-    if (this.crates.length >= 6) {
+  hasParachutingCrate() {
+    return this.crates.some((c) => c.alive && c.parachuting);
+  }
+
+  cutCrateParachutes(targetCrate = null) {
+    if (this.inLobby || this.paused || this.phase === 'game_over') return 0;
+    let cutCount = 0;
+    let lastCrate = null;
+    if (targetCrate) {
+      if (targetCrate.cutParachute(this)) {
+        cutCount = 1;
+        lastCrate = targetCrate;
+      }
+    } else {
+      for (const c of this.crates) {
+        if (c.alive && c.parachuting && c.cutParachute(this)) {
+          cutCount++;
+          lastCrate = c;
+        }
+      }
+    }
+    if (cutCount > 0 && lastCrate) {
+      this.audio.playParachuteCut?.();
+      this.particles.spawnCallout(lastCrate.x, lastCrate.y - 26, '✂️ ПАРАШЮТ СБРОШЕН!', '#fef08a');
+      this.syncHud();
+    } else {
       const cx = this.activeNeuron ? this.activeNeuron.x : this.camera.x;
       const cy = this.activeNeuron ? this.activeNeuron.y - 42 : this.camera.y;
-      this.particles.spawnCallout(cx, cy, 'Макс. 6 капсул на карте!', '#fbbf24');
+      this.particles.spawnCallout(cx, cy, 'Нет посылок на парашюте', '#93b5be');
+    }
+    return cutCount;
+  }
+
+  spawnTrainingCrate() {
+    if (!this.isTraining || this.inLobby || this.paused) return false;
+    if (this.crates.length >= 4) {
+      this.particles.spawnCallout(this.camera.x, this.camera.y - 40, 'На полигоне уже 4 посылки!', '#fbbf24');
       return false;
     }
-    const crate = this._spawnCrate(true);
+    const crate = this._spawnCrate(true, 'weapon');
     this.audio.playPickup();
-    this.particles.spawnCallout(crate.x, crate.y + 18, '📦 Парашют-капсула!', '#fef08a');
+    this.particles.spawnCallout(crate.x, crate.y + 18, '📦 Посылка (K — сбросить парашют)', '#fef08a');
     this.syncHud();
     return true;
+  }
+
+  skipCurrentTurn() {
+    if (this.inLobby || this.paused || this.isTraining) return;
+    if (this.phase !== 'aiming' || !this.activeNeuron || !this.isLocalHumanTurn()) return;
+    this.turnWeaponUsed = 'skip';
+    this.addKillFeed(`⏭️ ${this.activeNeuron.name} пропустил ход.`);
+    this.particles.spawnCallout(this.activeNeuron.x, this.activeNeuron.y - 36, '⏭️ ПРОПУСК ХОДА', '#94a3b8');
+    if (this.isOnline && this.isLocalControllerForActive()) {
+      this._actionPromise = this._submitOnlineActionNow('skip', 0, null);
+    }
+    this.phase = 'resolving';
+    this.resolveGrace = 0.45;
+    this.resolveElapsed = 0;
+    this.syncHud();
   }
 
   selectWeapon(weaponId, silent = false) {
@@ -1246,15 +1351,23 @@ class SynapseGame {
     this.camera.manualPan = false;
     this.focusOn(this.activeNeuron.x, this.activeNeuron.y);
 
+    if (w.category === 'skip') {
+      this.skipCurrentTurn();
+      return;
+    }
     if (w.category === 'utility_rope') {
       this._toggleRope();
       return;
     }
-    if (w.category === 'target' || w.category === 'teleport' || w.category === 'girder') {
+    if (w.category === 'target' || w.category === 'teleport' || w.category === 'girder' || w.category === 'donkey') {
       this.particles.spawnCallout(
         this.activeNeuron.x,
         this.activeNeuron.y - 38,
-        w.category === 'girder' ? '🧱 Тапните по карте для моста!' : '🎯 Нажмите точку на карте!',
+        w.category === 'girder'
+          ? '🧱 Тапните по карте для моста!'
+          : w.category === 'donkey'
+            ? '🗿 Тапните точку сброса Монолита!'
+            : '🎯 Нажмите точку на карте!',
         w.color
       );
       return;
@@ -1325,7 +1438,10 @@ class SynapseGame {
     this.turnPowerUsed = power;
     this.turnTargetUsed = this.homingTarget ? { ...this.homingTarget } : null;
 
-    n.rope.active = false;
+    // Classic Worms trick: keep Ninja Rope latched when dropping a Mine or Dynamite!
+    if (w.category !== 'mine' && w.category !== 'dynamite') {
+      n.rope.active = false;
+    }
     const muzzleX = n.x + Math.cos(n.aimAngle) * 19;
     const muzzleY = n.y + Math.sin(n.aimAngle) * 19;
 
@@ -1487,6 +1603,130 @@ class SynapseGame {
       return;
     }
 
+    // --- 6B. CRATE LEGEND: NEURO-ARMAGEDDON (14 plasma meteors across the entire cortex!) ---
+    if (w.category === 'armageddon') {
+      if (Number.isFinite(team.ammo[w.id])) team.ammo[w.id]--;
+      this.audio.playChoir();
+      this.armageddonFlash = 2.8;
+      this.particles.spawnCallout(n.x, n.y - 44, '☄️ НЕЙРО-АРМАГЕДДОН!', '#f97316');
+      this.addKillFeed(`☄️ ${n.name} вызвал НЕЙРО-АРМАГЕДДОН!`);
+      const count = w.strikeCount || 14;
+      this.pendingStrikes = [];
+      for (let i = 0; i < count; i++) {
+        this.pendingStrikes.push({
+          delay: 0.2 + i * 0.16,
+          x: clamp(140 + nextRand() * (WORLD_WIDTH - 280), 80, WORLD_WIDTH - 80),
+          y: 12,
+          vx: (this.overdriveArmed ? 0 : this.wind * 0.2) + randRange(-105, 105),
+          vy: randRange(255, 350),
+          owner: n,
+          weapon: w,
+          overdrive: this.overdriveArmed,
+          projType: 'armageddon',
+        });
+      }
+      this.overdriveArmed = false;
+      if (this.isOnline && !fromRemote && this.isLocalControllerForActive()) {
+        this._actionPromise = this._submitOnlineActionNow(w.id, 1.0, null);
+      }
+      this.phase = 'firing';
+      this.camera.manualPan = false;
+      this.focusOn(WORLD_WIDTH * 0.5, 420);
+      this.syncHud();
+      return;
+    }
+
+    // --- 6C. CRATE LEGEND: MAD HERD x3 (Stampede of 3 rapid electric bio-chargers!) ---
+    if (w.category === 'mad_herd') {
+      if (Number.isFinite(team.ammo[w.id])) team.ammo[w.id]--;
+      this.pendingHerd = [];
+      for (let i = 0; i < 3; i++) {
+        this.pendingHerd.push({
+          delay: i * 0.42,
+          x: n.x + n.facing * 20,
+          y: n.y - 4,
+          dir: n.facing,
+          owner: n,
+          weapon: w,
+          overdrive: this.overdriveArmed,
+        });
+      }
+      this.overdriveArmed = false;
+      this.audio.playZap();
+      this.particles.spawnCallout(n.x, n.y - 38, '🐃 РОЙ ИМПУЛЬСОВ ×3!', '#38f2d8');
+      this.addKillFeed(`🐃 ${n.name} выпустил Рой Импульсов!`);
+      if (this.isOnline && !fromRemote && this.isLocalControllerForActive()) {
+        this._actionPromise = this._submitOnlineActionNow(w.id, 1.0, null);
+      }
+      this.phase = 'firing';
+      this.camera.manualPan = false;
+      this.syncHud();
+      return;
+    }
+
+    // --- 6D. CRATE LEGEND: VAMPIRE RAY (Piercing crimson beam + 65% lifesteal!) ---
+    if (w.category === 'vampire') {
+      if (Number.isFinite(team.ammo[w.id])) team.ammo[w.id]--;
+      this.audio.playVampireDrain?.();
+      const maxRange = 760;
+      const ex = muzzleX + Math.cos(n.aimAngle) * maxRange;
+      const ey = muzzleY + Math.sin(n.aimAngle) * maxRange;
+      let hitX = ex;
+      let hitY = ey;
+      const struckSet = new Set();
+      const steps = 190;
+      for (let i = 1; i <= steps; i++) {
+        const px = lerp(muzzleX, ex, i / steps);
+        const py = lerp(muzzleY, ey, i / steps);
+        if (this.terrain.isSolid(px, py)) {
+          hitX = px;
+          hitY = py;
+          break;
+        }
+        for (const other of this.neurons) {
+          if (!other.alive || other.dying || other === n || struckSet.has(other)) continue;
+          if (Math.hypot(px - other.x, py - other.y) < other.radius + 5) {
+            struckSet.add(other);
+          }
+        }
+      }
+      this.particles.spawnLightning(muzzleX, muzzleY, hitX, hitY, '#ec4899');
+      this.particles.spawnLightning(muzzleX, muzzleY, hitX, hitY, '#f472b6');
+      const sensoryBoost = struckSet.size > 0 && n.role && n.role.id === 'sensory' ? 1.2 : 1.0;
+      const dmg = w.damage * (this.overdriveArmed ? 1.35 : 1) * this.activeBioEvent.dmgMult * sensoryBoost;
+      let drainedTotal = 0;
+      for (const victim of struckSet) {
+        const hpBefore = victim.hp;
+        victim.damage(dmg, this, n);
+        const actualDealt = Math.max(0, hpBefore - victim.hp);
+        const ang = Math.atan2(victim.y - n.y - 8, victim.x - n.x || n.facing);
+        victim.applyImpulse(Math.cos(ang) * w.knockback, Math.sin(ang) * w.knockback - 140, true);
+        if (victim.side !== n.side) {
+          drainedTotal += actualDealt;
+          for (let k = 0; k < 7; k++) {
+            this.particles.spawnDrainOrb(victim.x, victim.y, n, '#ec4899');
+          }
+        }
+      }
+      // Carve small scorch mark at beam impact point
+      this.explode(hitX, hitY, w.blastRadius, 16, 220, n, { color: '#ec4899', quiet: true });
+      if (drainedTotal > 0) {
+        const healAmt = Math.max(6, Math.round(drainedTotal * 0.65));
+        n.heal(healAmt, this);
+        this.particles.spawnCallout(n.x, n.y - 44, `🧛 ВАМПИРИЗМ +${healAmt} HP!`, '#f472b6');
+        this.addKillFeed(`🧛 ${n.name} похитил +${healAmt} HP!`);
+      } else {
+        this.particles.spawnCallout(hitX, hitY - 24, '🧛 Луч рассеялся', '#ec4899');
+      }
+      this.overdriveArmed = false;
+      if (this.isOnline && !fromRemote && this.isLocalControllerForActive()) {
+        this._actionPromise = this._submitOnlineActionNow(w.id, 1.0, null);
+      }
+      this._enterRetreat(this.isTraining ? 0 : w.retreatSec);
+      this.syncHud();
+      return;
+    }
+
     // --- 7. BALLISTIC PROJECTILES (Bazooka, Homing, Grenade, Cluster, Banana, Supernova) ---
     if (Number.isFinite(team.ammo[w.id])) team.ammo[w.id]--;
     const speed = lerp(w.minSpeed, w.maxSpeed, power);
@@ -1583,6 +1823,7 @@ class SynapseGame {
       n.vx = 0;
       n.vy = 0;
       n.grounded = false;
+      n.skidding = false;
       this.audio.playZap();
       this.particles.spawnBurst(n.x, n.y, '#67e8f9', 26);
       this.camera.manualPan = false;
@@ -1597,17 +1838,37 @@ class SynapseGame {
       return;
     }
 
+    // Crate-Only Legend: Titanium Monolith (Concrete Donkey!)
+    if (w.category === 'donkey') {
+      if (Number.isFinite(team.ammo[w.id])) team.ammo[w.id]--;
+      this.audio.playChoir();
+      const mono = new MonolithDrop(wx, n, w, this.overdriveArmed);
+      this.monoliths.push(mono);
+      this.overdriveArmed = false;
+      this.particles.spawnCallout(mono.x, 120, '🗿 ТИТАНОВЫЙ МОНОЛИТ!', '#f59e0b');
+      this.addKillFeed(`🗿 ${n.name} обрушил Титановый Монолит!`);
+      if (this.isOnline && !fromRemote && this.isLocalControllerForActive()) {
+        this._actionPromise = this._submitOnlineActionNow(w.id, 1.0, this.turnTargetUsed);
+      }
+      this.phase = 'firing';
+      this.camera.manualPan = false;
+      this.focusOn(mono.x, 260);
+      this.syncHud();
+      return;
+    }
+
     if (w.category === 'target') {
       if (Number.isFinite(team.ammo[w.id])) team.ammo[w.id]--;
       this.audio.playZap();
       const count = w.strikeCount || 5;
+      const dir = n.facing || 1;
       this.pendingStrikes = [];
       for (let i = 0; i < count; i++) {
         this.pendingStrikes.push({
           delay: i * 0.14,
-          x: clamp(wx + (i - (count - 1) * 0.5) * 38, 60, WORLD_WIDTH - 60),
+          x: clamp(wx - dir * 75 + (i - (count - 1) * 0.5) * 40, 60, WORLD_WIDTH - 60),
           y: 12,
-          vx: (this.overdriveArmed ? 0 : this.wind * 0.25) + 45,
+          vx: (this.overdriveArmed ? 0 : this.wind * 0.25) + dir * 95,
           vy: 280,
           owner: n,
           weapon: w,
@@ -1705,6 +1966,21 @@ class SynapseGame {
         m.vy += Math.sin(ang) * 240 - 120;
         m.triggered = true;
         m.fuse = Math.min(m.fuse, 0.55);
+      }
+    }
+
+    // Classic Worms: crates explode when hit by blasts!
+    if (!opts.isCrateBlast) {
+      for (const c of [...this.crates]) {
+        if (!c.alive) continue;
+        if (Math.hypot(c.x - x, c.y - y) < radius + 16) {
+          c.alive = false;
+          this.particles.spawnCallout(c.x, c.y - 22, '💥 Посылка взорвалась!', '#fbbf24');
+          this.explode(c.x, c.y, 34, 20, 260, owner, {
+            color: '#fbbf24',
+            isCrateBlast: true,
+          });
+        }
       }
     }
 
@@ -1822,14 +2098,18 @@ class SynapseGame {
       }
     }
 
-    // Staggered Air Strike missiles
+    // Smooth animated water rise during Sudden Death
+    this.visualWaterLevel = lerp(this.visualWaterLevel, this.waterLevel, 1 - Math.exp(-dt * 4.5));
+    if (this.armageddonFlash > 0) this.armageddonFlash = Math.max(0, this.armageddonFlash - simDt);
+
+    // Staggered Air Strike & Armageddon meteor missiles
     for (let i = this.pendingStrikes.length - 1; i >= 0; i--) {
       const st = this.pendingStrikes[i];
       st.delay -= simDt;
       if (st.delay <= 0) {
         this.projectiles.push(
           new Projectile({
-            type: 'airstrike',
+            type: st.projType || 'airstrike',
             x: st.x,
             y: st.y,
             vx: st.vx,
@@ -1841,6 +2121,19 @@ class SynapseGame {
         );
         this.audio.playLaunch(0.5);
         this.pendingStrikes.splice(i, 1);
+      }
+    }
+
+    // Staggered Mad Herd rapid bio-chargers
+    for (let i = this.pendingHerd.length - 1; i >= 0; i--) {
+      const hd = this.pendingHerd[i];
+      hd.delay -= simDt;
+      if (hd.delay <= 0) {
+        const sx = hd.owner && hd.owner.alive ? hd.owner.x + hd.dir * 20 : hd.x;
+        const sy = hd.owner && hd.owner.alive ? hd.owner.y - 4 : hd.y;
+        this.sheeps.push(new RunningSheep(sx, sy, hd.dir, hd.owner, hd.weapon, hd.overdrive, 'charger'));
+        this.audio.playJump(false);
+        this.pendingHerd.splice(i, 1);
       }
     }
 
@@ -1968,6 +2261,7 @@ class SynapseGame {
                 this.turnTargetUsed
               );
             }
+            if (this.activeNeuron) this.activeNeuron.rope.active = false;
             this.phase = 'resolving';
             this.resolveGrace = 0.55;
             this.resolveElapsed = 0;
@@ -1976,6 +2270,7 @@ class SynapseGame {
       } else if (this.phase === 'retreat') {
         this.retreatTimer -= simDt;
         if (this.retreatTimer <= 0) {
+          if (this.activeNeuron) this.activeNeuron.rope.active = false;
           this.phase = 'resolving';
           this.resolveGrace = 0.6;
           this.resolveElapsed = 0;
@@ -1984,6 +2279,7 @@ class SynapseGame {
     } else if (this.phase === 'retreat') {
       this.retreatTimer -= simDt;
       if (this.retreatTimer <= 0) {
+        if (this.activeNeuron) this.activeNeuron.rope.active = false;
         this.phase = 'resolving';
         this.resolveGrace = 0.6;
         this.resolveElapsed = 0;
@@ -1999,6 +2295,8 @@ class SynapseGame {
     }
 
     for (const n of this.neurons) n.update(simDt, this, n === active ? activeInput : null);
+    this._resolveNeuronCollisions(simDt);
+
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       this.projectiles[i].update(simDt, this);
       if (!this.projectiles[i].alive) this.projectiles.splice(i, 1);
@@ -2006,6 +2304,10 @@ class SynapseGame {
     for (let i = this.sheeps.length - 1; i >= 0; i--) {
       this.sheeps[i].update(simDt, this);
       if (!this.sheeps[i].alive) this.sheeps.splice(i, 1);
+    }
+    for (let i = this.monoliths.length - 1; i >= 0; i--) {
+      this.monoliths[i].update(simDt, this);
+      if (!this.monoliths[i].alive) this.monoliths.splice(i, 1);
     }
     for (let i = this.mines.length - 1; i >= 0; i--) {
       this.mines[i].update(simDt, this);
@@ -2017,7 +2319,7 @@ class SynapseGame {
     }
     for (const node of this.synapseNodes) node.update(simDt);
     for (const portal of this.portals) portal.update(simDt);
-    this.particles.update(simDt, this.getGravity());
+    this.particles.update(simDt, this.getGravity(), this.wind);
 
     // Stop drilling immediately if the active neuron dies or drowns
     if (this.drillTimer > 0 && (!this.activeNeuron || !this.activeNeuron.alive || this.activeNeuron.dying)) {
@@ -2041,14 +2343,17 @@ class SynapseGame {
       this.phase === 'firing' &&
       this.projectiles.length === 0 &&
       this.sheeps.length === 0 &&
+      this.monoliths.length === 0 &&
       this.pendingStrikes.length === 0 &&
       this.pendingFlames.length === 0 &&
+      this.pendingHerd.length === 0 &&
       this.drillTimer <= 0
     ) {
       const w = WEAPON_BY_ID[this.selectedWeaponId];
       if (!this.isTraining && active && active.alive && !active.dying && w && w.retreatSec > 0 && !active.tumbling) {
         this._enterRetreat(w.retreatSec);
       } else {
+        if (this.activeNeuron) this.activeNeuron.rope.active = false;
         this.phase = 'resolving';
         this.resolveGrace = this.isTraining ? 0.35 : 0.75;
         this.resolveElapsed = 0;
@@ -2060,10 +2365,16 @@ class SynapseGame {
       const anyActiveMine = this.mines.some((m) => m.triggered);
       const anyDying = this.neurons.some((n) => n.dying);
       const anyMoving = this.neurons.some((n) => !n.isSettled());
-      const maxResolve = anyDying ? 8.0 : this.isTraining ? 1.8 : 4.2;
+      const anyWeaponsActive =
+        this.projectiles.length > 0 ||
+        this.sheeps.length > 0 ||
+        this.monoliths.length > 0 ||
+        this.pendingStrikes.length > 0 ||
+        this.pendingHerd.length > 0;
+      const maxResolve = anyDying ? 8.0 : this.isTraining ? 1.8 : 4.6;
       if (
-        (this.projectiles.length === 0 && this.sheeps.length === 0 && !anyActiveMine && !anyDying && !anyMoving) ||
-        (this.projectiles.length === 0 && this.sheeps.length === 0 && !anyActiveMine && this.resolveElapsed >= maxResolve)
+        (!anyWeaponsActive && !anyActiveMine && !anyDying && !anyMoving) ||
+        (!anyWeaponsActive && !anyActiveMine && this.resolveElapsed >= maxResolve)
       ) {
         this.resolveGrace -= simDt;
         if (this.resolveGrace <= 0 || this.resolveElapsed >= maxResolve) {
@@ -2091,6 +2402,105 @@ class SynapseGame {
     }
   }
 
+  _resolveNeuronCollisions(dt) {
+    // Tick pair cooldowns
+    for (const [key, t] of this._pairBumpCooldowns) {
+      const rem = t - dt;
+      if (rem <= 0) this._pairBumpCooldowns.delete(key);
+      else this._pairBumpCooldowns.set(key, rem);
+    }
+
+    const list = this.neurons;
+    const len = list.length;
+    for (let i = 0; i < len; i++) {
+      const a = list[i];
+      if (!a.alive || a.dying) continue;
+      for (let j = i + 1; j < len; j++) {
+        const b = list[j];
+        if (!b.alive || b.dying) continue;
+
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy);
+        const minD = a.radius + b.radius; // 28px
+        if (dist >= minD) continue;
+
+        const aSpd = Math.hypot(a.vx, a.vy);
+        const bSpd = Math.hypot(b.vx, b.vy);
+        const aDynamic = !a.grounded || a.tumbling || a.skidding || aSpd > 38;
+        const bDynamic = !b.grounded || b.tumbling || b.skidding || bSpd > 38;
+        if (!aDynamic && !bDynamic) continue;
+
+        const pairKey = a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`;
+        if (this._pairBumpCooldowns.has(pairKey)) continue;
+
+        let nx = dist > 0.01 ? dx / dist : (a.facing || 1);
+        let ny = dist > 0.01 ? dy / dist : 0;
+        // If one neuron lands directly on another's head, add clean sideways deflection so both slide/fall apart!
+        if (Math.abs(nx) < 0.32) {
+          const sign =
+            Math.abs(dx) > 1 ? Math.sign(dx) : Math.abs(a.vx - b.vx) > 5 ? Math.sign(a.vx - b.vx) : a.facing || 1;
+          nx = sign * 0.68;
+          const nLen = Math.hypot(nx, ny) || 1;
+          nx /= nLen;
+          ny /= nLen;
+        }
+
+        // Gently separate overlap
+        const push = (minD - dist) * 0.52;
+        a.x = clamp(a.x - nx * push, 22, WORLD_WIDTH - 22);
+        a.y = clamp(a.y - ny * push, 20, WORLD_HEIGHT + 40);
+        b.x = clamp(b.x + nx * push, 22, WORLD_WIDTH - 22);
+        b.y = clamp(b.y + ny * push, 20, WORLD_HEIGHT + 40);
+
+        const relVx = a.vx - b.vx;
+        const relVy = a.vy - b.vy;
+        const relSpd = Math.hypot(relVx, relVy);
+        const normalRel = Math.abs(relVx * nx + relVy * ny);
+        const imp = clamp(Math.max(130, normalRel * 0.72 + relSpd * 0.34), 130, 340);
+
+        // Knock BOTH off their footing so both fall or slide down the slope (classic Worms!)
+        const avgVx = (a.vx + b.vx) * 0.35;
+        b.vx = clamp(b.vx + nx * imp + avgVx * 0.45, -360, 360);
+        b.vy = clamp(Math.min(b.vy + ny * imp * 0.45 - 92, -82), -340, 340);
+        a.vx = clamp(a.vx - nx * imp * 0.62 + avgVx * 0.3, -360, 360);
+        a.vy = clamp(Math.min(a.vy * 0.35 - 76, -68), -340, 340);
+
+        a.grounded = false;
+        b.grounded = false;
+        a.skidding = false;
+        b.skidding = false;
+        a.idleAction = 'none';
+        b.idleAction = 'none';
+        a.fallPeakY = Math.min(a.fallPeakY, a.y);
+        b.fallPeakY = Math.min(b.fallPeakY, b.y);
+        a.squashX = 1.22;
+        a.squashY = 0.8;
+        b.squashX = 1.22;
+        b.squashY = 0.8;
+
+        if (imp > 165) {
+          a.tumbling = true;
+          b.tumbling = true;
+          a.tumbleSpin = (a.vx >= 0 ? 1 : -1) * clamp(imp * 0.035, 5, 13);
+          b.tumbleSpin = (b.vx >= 0 ? 1 : -1) * clamp(imp * 0.035, 5, 13);
+        }
+
+        a._resolveOverlap(this.terrain);
+        b._resolveOverlap(this.terrain);
+
+        this._pairBumpCooldowns.set(pairKey, 0.24);
+        this.audio.playBounce(clamp(imp / 320, 0.28, 0.85));
+        const mx = (a.x + b.x) * 0.5;
+        const my = (a.y + b.y) * 0.5;
+        this.particles.spawnBurst(mx, my, '#fef08a', 8, this.settings.particlesMult);
+        if (imp > 185) {
+          this.particles.spawnCallout(mx, my - 26, '💥 СТОЛКНОВЕНИЕ!', '#fef08a');
+        }
+      }
+    }
+  }
+
   _adjustAim(neuron, delta) {
     const upDown = Math.sin(neuron.aimAngle);
     const curElev = Math.asin(clamp(upDown, -0.99, 0.99));
@@ -2102,7 +2512,9 @@ class SynapseGame {
     const cam = this.camera;
 
     if (!cam.manualPan) {
-      if (this.sheeps.length > 0) {
+      if (this.monoliths.length > 0) {
+        this.focusOn(this.monoliths[0].x, Math.max(180, this.monoliths[0].y));
+      } else if (this.sheeps.length > 0) {
         this.focusOn(this.sheeps[0].x, this.sheeps[0].y);
       } else if (this.projectiles.length > 0) {
         const p = this.projectiles[0];
@@ -2226,7 +2638,11 @@ class SynapseGame {
       }
       if (e.code === 'KeyK') {
         this.audio.ensureContext();
-        this.dropCrateOnDemand();
+        this.cutCrateParachutes();
+        return;
+      }
+      if (e.code === 'KeyX') {
+        this.skipCurrentTurn();
         return;
       }
       if (e.code === 'Enter' || e.code === 'KeyQ') {
@@ -2356,14 +2772,32 @@ class SynapseGame {
         this.canvas.style.cursor = 'grab';
       }
 
-      if (wasTap && !this.inLobby && !this.paused && this.isLocalHumanTurn() && this.phase === 'aiming') {
-        const w = WEAPON_BY_ID[this.selectedWeaponId];
-        if (
-          w &&
-          (w.category === 'target' || w.category === 'teleport' || w.category === 'girder' || w.category === 'homing') &&
-          this.mouseWorld
-        ) {
-          this.fireTargetWeapon(this.mouseWorld.x, this.mouseWorld.y);
+      if (wasTap && !this.inLobby && !this.paused && this.mouseWorld) {
+        // Direct tap on a parachuting crate (box or canopy) cuts its parachute immediately!
+        for (const c of this.crates) {
+          if (!c.alive || !c.parachuting) continue;
+          const dx = this.mouseWorld.x - c.x;
+          const dy = this.mouseWorld.y - (c.y - 14);
+          if (Math.hypot(dx, dy) < 38) {
+            this.audio.ensureContext();
+            this.cutCrateParachutes(c);
+            this.panStart = null;
+            return;
+          }
+        }
+
+        if (this.isLocalHumanTurn() && this.phase === 'aiming') {
+          const w = WEAPON_BY_ID[this.selectedWeaponId];
+          if (
+            w &&
+            (w.category === 'target' ||
+              w.category === 'teleport' ||
+              w.category === 'girder' ||
+              w.category === 'homing' ||
+              w.category === 'donkey')
+          ) {
+            this.fireTargetWeapon(this.mouseWorld.x, this.mouseWorld.y);
+          }
         }
       }
       this.panStart = null;
@@ -2390,22 +2824,36 @@ class SynapseGame {
   }
 
   _startLoop() {
-    const tick = (now) => {
-      const rawDt = Math.min(0.05, (now - this._lastFrame) / 1000);
-      this._lastFrame = now;
-
-      if (!this.inLobby && !this.paused) {
-        this._acc += rawDt;
-        let safety = 0;
-        while (this._acc >= FIXED_DT && safety < 5) {
-          this._step(FIXED_DT);
-          this._acc -= FIXED_DT;
-          safety++;
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('visibilitychange', () => {
+        this._tabHidden = !!document.hidden;
+        if (!this._tabHidden) {
+          this._lastFrame = performance.now();
+          this._acc = 0;
         }
-      }
+      });
+    }
 
-      if (!this.inLobby) this.renderer.render(this, rawDt);
-      else this._renderLobbyBackdrop(rawDt);
+    const tick = (now) => {
+      if (!this._tabHidden) {
+        const rawDt = Math.min(0.05, Math.max(0, (now - this._lastFrame) / 1000));
+        this._lastFrame = now;
+
+        if (!this.inLobby && !this.paused) {
+          this._acc += rawDt;
+          let safety = 0;
+          while (this._acc >= FIXED_DT && safety < 5) {
+            this._step(FIXED_DT);
+            this._acc -= FIXED_DT;
+            safety++;
+          }
+        }
+
+        if (!this.inLobby) this.renderer.render(this, rawDt);
+        else this._renderLobbyBackdrop(rawDt);
+      } else {
+        this._lastFrame = now;
+      }
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);

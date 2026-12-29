@@ -1,5 +1,5 @@
 // ============================================================================
-// NEUROMORPHIA: SYNAPSE WARS — 8 Cortical Maps, 3D Relief Textures & Helpers
+// NEUROMORPHIA: SYNAPSE WARS — 8 Cortical Maps, Fast Organic 3D Textures & Minimap Cache
 // ============================================================================
 
 class CorticalTerrain {
@@ -11,9 +11,94 @@ class CorticalTerrain {
     this.canvas.width = width;
     this.canvas.height = height;
     this.ctx = this.canvas.getContext('2d', { willReadFrequently: false });
+
+    // Cached 176x88 minimap terrain snapshot (avoids 2000x1000 downscaling every frame!)
+    this.minimapCanvas = document.createElement('canvas');
+    this.minimapCanvas.width = 176;
+    this.minimapCanvas.height = 88;
+    this.minimapCtx = this.minimapCanvas.getContext('2d');
+
     this.mapType = 'cortex';
     this.isCavern = false;
     this.seed = 1337;
+
+    // Reusable 256x256 organic noise & ridge lookup tables (built lazily in ~2ms)
+    this._noiseFbm = null;
+    this._noiseRidge = null;
+    this._noiseCell = null;
+    this._distMap = new Uint16Array(width * height);
+    this._ensureNoiseTables();
+  }
+
+  _ensureNoiseTables() {
+    if (this._noiseFbm) return;
+    const S = 256;
+    const grid = new Float32Array(S * S);
+    const rng = createRng(90210);
+    for (let i = 0; i < S * S; i++) grid[i] = rng();
+
+    const sample = (fx, fy) => {
+      const x0 = Math.floor(fx) & 255;
+      const y0 = Math.floor(fy) & 255;
+      const x1 = (x0 + 1) & 255;
+      const y1 = (y0 + 1) & 255;
+      const sx = fx - Math.floor(fx);
+      const sy = fy - Math.floor(fy);
+      const u = sx * sx * (3 - 2 * sx);
+      const v = sy * sy * (3 - 2 * sy);
+      const a = grid[(y0 << 8) | x0];
+      const b = grid[(y0 << 8) | x1];
+      const c = grid[(y1 << 8) | x0];
+      const d = grid[(y1 << 8) | x1];
+      return a + (b - a) * u + (c - a + (a - b - c + d) * u) * v;
+    };
+
+    const fbm = new Float32Array(S * S);
+    const ridge = new Float32Array(S * S);
+    const cell = new Float32Array(S * S);
+
+    for (let y = 0; y < S; y++) {
+      const row = y << 8;
+      for (let x = 0; x < S; x++) {
+        // Multi-octave tileable fBm (powers of 2 freqs tile seamlessly at 256!)
+        const n1 = sample(x * 0.03125, y * 0.03125); // 8 periods
+        const n2 = sample(x * 0.0625, y * 0.0625);   // 16 periods
+        const n3 = sample(x * 0.125, y * 0.125);     // 32 periods
+        const n4 = sample(x * 0.25, y * 0.25);       // 64 periods
+        const val = n1 * 0.46 + n2 * 0.28 + n3 * 0.16 + n4 * 0.10;
+        fbm[row | x] = val * 2 - 1; // [-1, 1]
+
+        // Domain-warped organic ridge/gyri folds
+        const wx = x + (n1 - 0.5) * 44;
+        const wy = y + (n2 - 0.5) * 44;
+        const rw = sample(wx * 0.0625, wy * 0.0625);
+        ridge[row | x] = 1 - Math.abs(rw * 2 - 1) * 2; // [-1, 1] crisp ridge creases
+
+        // Fine histological cellular stipple
+        const c1 = sample(x * 0.1875, y * 0.1875);
+        const c2 = sample(x * 0.375, y * 0.375);
+        cell[row | x] = (c1 * 0.6 + c2 * 0.4) * 2 - 1;
+      }
+    }
+    this._noiseFbm = fbm;
+    this._noiseRidge = ridge;
+    this._noiseCell = cell;
+  }
+
+  refreshMinimap() {
+    if (!this.minimapCtx) return;
+    this.minimapCtx.clearRect(0, 0, this.minimapCanvas.width, this.minimapCanvas.height);
+    this.minimapCtx.drawImage(
+      this.canvas,
+      0,
+      0,
+      this.width,
+      this.height,
+      0,
+      0,
+      this.minimapCanvas.width,
+      this.minimapCanvas.height
+    );
   }
 
   _hash(n) {
@@ -151,14 +236,12 @@ class CorticalTerrain {
         this._fillOrganicEllipse(isl.cx, isl.cy, isl.rx, isl.ry);
       }
     } else if (mapType === 'canyon') {
-      // Steep terraced left & right cliffs flanking a deep central abyss
       const leftEdge = 700 + Math.floor((r() - 0.5) * 40);
       const rightEdge = 1300 + Math.floor((r() - 0.5) * 40);
       for (let x = 70; x < W - 70; x++) {
         let topY = -1;
         if (x <= leftEdge) {
           const t = (x - 70) / (leftEdge - 70);
-          // Stepped terraces descending toward the abyss
           const step = t < 0.34 ? 0 : t < 0.66 ? 130 : 265;
           const ramp = Math.pow(t, 4) * 140;
           topY = 300 + step + ramp + (this._fbm1D(x * 0.009, 3) - 0.5) * 48;
@@ -175,40 +258,34 @@ class CorticalTerrain {
           }
         }
       }
-      // Narrow upper axon bridge + central floating synaptic islet
       this._drawBridgeMask(leftEdge - 90, rightEdge + 90, 395 + (r() - 0.5) * 35, 36, 46);
       this._fillOrganicEllipse(1000, 610 + (r() - 0.5) * 25, 145, 52);
-      // Small side alcoves for tactical cover
       this._carveEllipseMask(310, 560, 72, 42, 0);
       this._carveEllipseMask(1690, 560, 72, 42, 0);
     } else if (mapType === 'hippocampus') {
-      // Sweeping spiral cortical shell wrapping around interior staggered ledges
+      // Sweeping spiral cortical shell using fast disk stamps (~20x faster than before!)
       const cx = W * 0.5;
       const cy = 535;
-      for (let aDeg = -20; aDeg <= 212; aDeg += 0.45) {
+      for (let aDeg = -20; aDeg <= 212; aDeg += 2.2) {
         const a = (aDeg * Math.PI) / 180;
         const radX = 760 - (aDeg / 230) * 120;
         const radY = 365 - (aDeg / 230) * 45;
         const px = cx + Math.cos(a) * radX;
         const py = cy + Math.sin(a) * radY * 0.92;
         const thick = 48 + Math.sin(a * 4 + this.seed) * 10;
-        this._carveEllipseMask(px, py, thick, thick * 0.85, 1);
+        this._stampDiskMask(px, py, thick, thick * 0.85, 1);
       }
-      // Sweeping upper overhang arc on left side (leaves open sky corridor on right for Air Strikes!)
-      for (let aDeg = 185; aDeg <= 300; aDeg += 0.65) {
+      for (let aDeg = 185; aDeg <= 300; aDeg += 2.5) {
         const a = (aDeg * Math.PI) / 180;
         const px = cx - 40 + Math.cos(a) * 620;
         const py = cy + Math.sin(a) * 320;
-        this._carveEllipseMask(px, py, 44, 34, 1);
+        this._stampDiskMask(px, py, 44, 34, 1);
       }
-      // 3 staggered curved interior ledges
       this._fillOrganicEllipse(560, 560 + (r() - 0.5) * 30, 165, 42);
       this._fillOrganicEllipse(1020, 445 + (r() - 0.5) * 30, 185, 44);
       this._fillOrganicEllipse(1430, 595 + (r() - 0.5) * 30, 175, 44);
-      // Solid lower spiral floor anchor on right side
       this._fillOrganicEllipse(1000, 775, 290, 95);
     } else if (mapType === 'towers') {
-      // 6 tall branching neural columns topped with wide cortical platforms
       const count = 5 + Math.floor(r() * 2);
       const spacing = (W - 380) / (count - 1);
       const cols = [];
@@ -224,10 +301,8 @@ class CorticalTerrain {
             if (x > 35 && x < W - 35) this.mask[y * W + x] = 1;
           }
         }
-        // Wide mushroom-like cortical cap platform on each spire
         this._fillOrganicEllipse(tx, topY + 22, 102 + r() * 24, 34);
       }
-      // Slender bridges linking outer tower pairs
       if (cols.length >= 2) {
         this._drawBridgeMask(cols[0].x, cols[1].x, Math.max(cols[0].topY, cols[1].topY) + 95, 24, 36);
         this._drawBridgeMask(
@@ -239,9 +314,7 @@ class CorticalTerrain {
         );
       }
     } else if (mapType === 'fortress') {
-      // Twin multi-story cortical citadels with embrasures and a central island
       const buildCitadel = (cx, facingRight) => {
-        // Foundation mass
         for (let y = 300; y < H - 35; y++) {
           const taper = (y - 300) / (H - 300);
           const hw = 245 + taper * 45 + Math.sin(y * 0.04) * 8;
@@ -249,36 +322,74 @@ class CorticalTerrain {
             if (x > 35 && x < W - 35) this.mask[y * W + x] = 1;
           }
         }
-        // Crenellated upper battlements
         for (let b = -2; b <= 2; b++) {
           const bx = cx + b * 86;
           this._fillOrganicEllipse(bx, 286, 26, 28);
         }
-        // Arched upper courtyard dip
         this._carveEllipseMask(cx, 300, 120, 32, 0);
-        // Hollowed interior upper & lower chambers
         this._carveEllipseMask(cx, 465, 165, 68, 0);
         this._carveEllipseMask(cx, 665, 155, 64, 0);
-        // Floor slab notch between stories
         const dir = facingRight ? 1 : -1;
-        this._carveEllipseMask(cx + dir * 210, 468, 88, 38, 0); // upper embrasure
-        this._carveEllipseMask(cx + dir * 215, 668, 92, 40, 0); // lower embrasure
-        // Rear escape hatch
+        this._carveEllipseMask(cx + dir * 210, 468, 88, 38, 0);
+        this._carveEllipseMask(cx + dir * 215, 668, 92, 40, 0);
         this._carveEllipseMask(cx - dir * 210, 470, 56, 30, 0);
-        // Interior drop shaft connecting roof to upper chamber
         this._carveEllipseMask(cx - dir * 45, 365, 42, 46, 0);
       };
       buildCitadel(385, true);
       buildCitadel(1615, false);
 
-      // Central neutral cortical island/spire + flanking axon walkways
       this._fillOrganicEllipse(1000, 560, 165, 95);
       this._fillOrganicEllipse(1000, 745, 195, 115);
       this._drawBridgeMask(610, 860, 610, 18, 36);
       this._drawBridgeMask(1140, 1390, 610, 18, 36);
     }
 
+    // Smooth single-pixel spikes/potholes so walking never snags on 1px artifacts
+    this._smoothMaskArtifacts();
     this.renderVisual(theme, r);
+  }
+
+  _smoothMaskArtifacts() {
+    const W = this.width;
+    const H = this.height;
+    const m = this.mask;
+    // Remove isolated 1-2px jagged spikes protruding into air (fast single pass)
+    for (let y = 2; y < H - 2; y++) {
+      const row = y * W;
+      for (let x = 2; x < W - 2; x++) {
+        const idx = row + x;
+        if (m[idx] === 1) {
+          const n = m[idx - 1] + m[idx + 1] + m[idx - W] + m[idx + W];
+          if (n <= 1) m[idx] = 0;
+        }
+      }
+    }
+  }
+
+  _stampDiskMask(cx, cy, rx, ry, fillVal) {
+    const W = this.width;
+    const H = this.height;
+    const x0 = clamp(Math.floor(cx - rx - 4), 1, W - 2);
+    const x1 = clamp(Math.ceil(cx + rx + 4), 1, W - 2);
+    const y0 = clamp(Math.floor(cy - ry - 4), 1, H - 2);
+    const y1 = clamp(Math.ceil(cy + ry + 4), 1, H - 2);
+    const invRx = 1 / rx;
+    const invRy = 1 / ry;
+    const fbm = this._noiseFbm;
+    const sOff = (Math.floor(this.seed) & 255);
+    for (let y = y0; y <= y1; y++) {
+      const dy = (y - cy) * invRy;
+      const dy2 = dy * dy;
+      const row = y * W;
+      const ny = ((y >> 1) + sOff) & 255;
+      for (let x = x0; x <= x1; x++) {
+        const dx = (x - cx) * invRx;
+        const jit = fbm[(ny << 8) | (((x >> 1) + sOff) & 255)] * 0.14;
+        if (dx * dx + dy2 + jit < 1.0) {
+          this.mask[row + x] = fillVal;
+        }
+      }
+    }
   }
 
   _drawBridgeMask(x1, x2, yMid, sag, thickness) {
@@ -302,16 +413,24 @@ class CorticalTerrain {
   _fillOrganicEllipse(cx, cy, rx, ry) {
     const W = this.width;
     const H = this.height;
-    for (let y = Math.floor(cy - ry - 32); y <= Math.ceil(cy + ry + 32); y++) {
-      if (y < 60 || y >= H - 35) continue;
-      for (let x = Math.floor(cx - rx - 32); x <= Math.ceil(cx + rx + 32); x++) {
-        if (x < 32 || x >= W - 32) continue;
-        const dx = (x - cx) / rx;
-        const dy = (y - cy) / ry;
-        const d = dx * dx + dy * dy;
-        const n = (this._fbm1D(x * 0.008 + y * 0.004, 3) - 0.5) * 0.32;
-        const topMod = dy < 0 ? dy * 0.24 : 0;
-        if (d + n + topMod < 1.0) this.mask[y * W + x] = 1;
+    const invRx = 1 / rx;
+    const invRy = 1 / ry;
+    const fbm = this._noiseFbm;
+    const sOff = Math.floor(this.seed) & 255;
+    const y0 = Math.max(60, Math.floor(cy - ry - 32));
+    const y1 = Math.min(H - 36, Math.ceil(cy + ry + 32));
+    const x0 = Math.max(32, Math.floor(cx - rx - 32));
+    const x1 = Math.min(W - 33, Math.ceil(cx + rx + 32));
+    for (let y = y0; y <= y1; y++) {
+      const dy = (y - cy) * invRy;
+      const dy2 = dy * dy;
+      const topMod = dy < 0 ? dy * 0.24 : 0;
+      const row = y * W;
+      const ny = ((y >> 1) + sOff) & 255;
+      for (let x = x0; x <= x1; x++) {
+        const dx = (x - cx) * invRx;
+        const n = fbm[(ny << 8) | (((x >> 1) + sOff) & 255)] * 0.19;
+        if (dx * dx + dy2 + n + topMod < 1.0) this.mask[row + x] = 1;
       }
     }
   }
@@ -323,13 +442,20 @@ class CorticalTerrain {
     const x1 = clamp(Math.ceil(cx + rx + 15), 1, W - 2);
     const y0 = clamp(Math.floor(cy - ry - 15), 1, H - 2);
     const y1 = clamp(Math.ceil(cy + ry + 15), 1, H - 2);
+    const invRx = 1 / rx;
+    const invRy = 1 / ry;
+    const fbm = this._noiseFbm;
+    const sOff = Math.floor(this.seed) & 255;
     for (let y = y0; y <= y1; y++) {
+      const dy = (y - cy) * invRy;
+      const dy2 = dy * dy;
+      const row = y * W;
+      const ny = ((y >> 1) + sOff) & 255;
       for (let x = x0; x <= x1; x++) {
-        const dx = (x - cx) / rx;
-        const dy = (y - cy) / ry;
-        const jitter = (this._fbm1D(x * 0.015 + y * 0.01, 2) - 0.5) * 0.22;
-        if (dx * dx + dy * dy + jitter < 1.0) {
-          this.mask[y * W + x] = fillVal;
+        const dx = (x - cx) * invRx;
+        const jitter = fbm[(ny << 8) | (((x >> 1) + sOff) & 255)] * 0.14;
+        if (dx * dx + dy2 + jitter < 1.0) {
+          this.mask[row + x] = fillVal;
         }
       }
     }
@@ -383,7 +509,6 @@ class CorticalTerrain {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Glossy upper rim highlight
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
@@ -391,7 +516,6 @@ class CorticalTerrain {
     ctx.lineTo(halfL - 8, -halfT + 2.5);
     ctx.stroke();
 
-    // Ribbed myelin sheath rings along the bridge
     ctx.strokeStyle = 'rgba(236, 254, 255, 0.42)';
     ctx.lineWidth = 1.5;
     for (let rx = -halfL + 20; rx < halfL - 12; rx += 22) {
@@ -401,6 +525,7 @@ class CorticalTerrain {
       ctx.stroke();
     }
     ctx.restore();
+    this.refreshMinimap();
     return added;
   }
 
@@ -413,6 +538,12 @@ class CorticalTerrain {
 
     const img = ctx.createImageData(W, H);
     const data = img.data;
+    const mask = this.mask;
+    const fbm = this._noiseFbm;
+    const ridge = this._noiseRidge;
+    const cell = this._noiseCell;
+    const seedOffX = (Math.floor(this.seed * 3.1) & 255);
+    const seedOffY = (Math.floor(this.seed * 7.7) & 255);
 
     const hexToRgb = (hex) => {
       const h = hex.replace('#', '');
@@ -430,18 +561,26 @@ class CorticalTerrain {
     const cEdge = hexToRgb(theme.membraneEdge);
     const cGlow = hexToRgb(theme.membraneGlow);
 
-    // 2-pass Chamfer distance transform for organic depth & 3D directional lighting
-    const distMap = new Uint16Array(W * H);
+    const cOuterR = cOuter[0], cOuterG = cOuter[1], cOuterB = cOuter[2];
+    const cMidR = cMid[0], cMidG = cMid[1], cMidB = cMid[2];
+    const cDeepR = cDeep[0], cDeepG = cDeep[1], cDeepB = cDeep[2];
+    const cCoreR = cCore[0], cCoreG = cCore[1], cCoreB = cCore[2];
+    const cEdgeR = cEdge[0], cEdgeG = cEdge[1], cEdgeB = cEdge[2];
+    const cGlowR = cGlow[0], cGlowG = cGlow[1], cGlowB = cGlow[2];
+
+    // Fast 2-pass Chamfer distance transform (reused Uint16Array, zero GC!)
+    const distMap = this._distMap;
+    const total = W * H;
     const INF = 2500;
-    for (let i = 0; i < W * H; i++) distMap[i] = this.mask[i] ? INF : 0;
+    for (let i = 0; i < total; i++) distMap[i] = mask[i] ? INF : 0;
 
     for (let y = 1; y < H - 1; y++) {
       const row = y * W;
       const up = row - W;
       for (let x = 1; x < W - 1; x++) {
         const idx = row + x;
-        if (distMap[idx] === 0) continue;
         let d = distMap[idx];
+        if (d === 0) continue;
         const dUp = distMap[up + x] + 3;
         const dLeft = distMap[idx - 1] + 3;
         const dUL = distMap[up + x - 1] + 4;
@@ -458,8 +597,8 @@ class CorticalTerrain {
       const dn = row + W;
       for (let x = W - 2; x >= 1; x--) {
         const idx = row + x;
-        if (distMap[idx] === 0) continue;
         let d = distMap[idx];
+        if (d === 0) continue;
         const dDn = distMap[dn + x] + 3;
         const dRight = distMap[idx + 1] + 3;
         const dDL = distMap[dn + x - 1] + 4;
@@ -474,94 +613,125 @@ class CorticalTerrain {
 
     const topEdgePoints = [];
 
+    // Zero trig calls inside 2M-pixel loop: pure LUT organic fBm + ridge bump + 3D directional lighting!
     for (let y = 0; y < H; y++) {
       const row = y * W;
+      const nyLarge = ((y >> 1) + seedOffY) & 255;
+      const nyFine = (y + seedOffY) & 255;
+      const nyLargeRow = nyLarge << 8;
+      const nyFineRow = nyFine << 8;
+      const canUp1 = y > 0;
+      const canUp2 = y > 1;
+      const canUp3 = y > 2;
+      const canDn1 = y < H - 1;
+      const canDn2 = y < H - 2;
+      const canDn10 = y < H - 10;
+      const inY = y > 1 && y < H - 2;
+
       for (let x = 0; x < W; x++) {
         const idx = row + x;
-        if (this.mask[idx] === 0) continue;
+        if (mask[idx] === 0) continue;
 
-        const isTop1 = y > 0 && this.mask[idx - W] === 0;
-        const isTop2 = y > 1 && this.mask[idx - W * 2] === 0;
-        const isBot1 = y < H - 1 && this.mask[idx + W] === 0;
-        const isBot2 = y < H - 2 && this.mask[idx + W * 2] === 0;
-        const depth = distMap[idx] / 3;
-        const p = idx * 4;
-
-        // Crisp glossy walkable pia membrane
-        if (isTop1) {
-          if (x % 14 === 0) topEdgePoints.push({ x, y });
-          data[p] = clamp(cEdge[0] + 14, 0, 255);
-          data[p + 1] = clamp(cEdge[1] + 12, 0, 255);
-          data[p + 2] = clamp(cEdge[2] + 10, 0, 255);
+        const p = idx << 2;
+        if (canUp1 && mask[idx - W] === 0) {
+          if ((x & 15) === 0) topEdgePoints.push({ x, y });
+          const r1 = cEdgeR + 20;
+          const g1 = cEdgeG + 16;
+          const b1 = cEdgeB + 14;
+          data[p] = r1 > 255 ? 255 : r1;
+          data[p + 1] = g1 > 255 ? 255 : g1;
+          data[p + 2] = b1 > 255 ? 255 : b1;
           data[p + 3] = 255;
           continue;
         }
-        if (isTop2) {
-          data[p] = cGlow[0];
-          data[p + 1] = cGlow[1];
-          data[p + 2] = cGlow[2];
+        if (canUp2 && mask[idx - W * 2] === 0) {
+          data[p] = (cEdgeR + cGlowR) >> 1;
+          data[p + 1] = (cEdgeG + cGlowG) >> 1;
+          data[p + 2] = (cEdgeB + cGlowB) >> 1;
           data[p + 3] = 255;
           continue;
         }
-        // Shadowed overhang / ceiling underside rim for crisp figure-ground contrast
-        if (isBot1) {
-          data[p] = clamp(cCore[0] * 0.72 + 8, 0, 255);
-          data[p + 1] = clamp(cCore[1] * 0.85 + 22, 0, 255);
-          data[p + 2] = clamp(cCore[2] * 0.92 + 28, 0, 255);
+        if (canUp3 && mask[idx - W * 3] === 0) {
+          data[p] = cGlowR;
+          data[p + 1] = cGlowG;
+          data[p + 2] = cGlowB;
+          data[p + 3] = 255;
+          continue;
+        }
+        if (canDn1 && mask[idx + W] === 0) {
+          const r1 = (cCoreR * 0.65 + 6) | 0;
+          const g1 = (cCoreG * 0.82 + 20) | 0;
+          const b1 = (cCoreB * 0.94 + 30) | 0;
+          data[p] = r1 > 255 ? 255 : r1;
+          data[p + 1] = g1 > 255 ? 255 : g1;
+          data[p + 2] = b1 > 255 ? 255 : b1;
           data[p + 3] = 255;
           continue;
         }
 
-        // Compute 3D directional lighting normal from distMap gradient (sun from top-left)
+        const depth = distMap[idx] * 0.3333333;
+        const nIdxLarge = nyLargeRow | (((x >> 1) + seedOffX) & 255);
+        const nIdxFine = nyFineRow | ((x + seedOffX) & 255);
+        const fVal = fbm[nIdxLarge];
+        const rVal = ridge[nIdxLarge];
+        const cVal = cell[nIdxFine];
+
+        // 3D sculpted directional lighting (Chamfer macro normal + fBm micro bump)
         let shade = 0;
-        if (x > 1 && x < W - 2 && y > 1 && y < H - 2 && depth < 32) {
+        if (inY && x > 1 && x < W - 2 && depth < 38) {
           const gx = distMap[idx + 1] - distMap[idx - 1];
           const gy = distMap[idx + W] - distMap[idx - W];
-          const gLen = Math.hypot(gx, gy) || 1;
-          // Outward air normal is -(gx, gy)/gLen; dot with light dir (-0.42, -0.9)
-          const nl = clamp((-gx * -0.42 - gy * -0.9) / gLen, -1, 1);
-          const rimFade = 1 - depth / 32;
-          shade = nl * 28 * rimFade;
+          const gLenSq = gx * gx + gy * gy;
+          if (gLenSq > 0) {
+            const invLen = 1 / Math.sqrt(gLenSq);
+            let nl = (gx * 0.44 + gy * 0.898) * invLen;
+            if (nl > 1) nl = 1;
+            else if (nl < -1) nl = -1;
+            shade = nl * 34 * (1 - depth * 0.0263);
+          }
         }
+        // Subtle organic interior bump-mapping from ridge gradient
+        const rRight = ridge[nyLargeRow | ((((x >> 1) + seedOffX) + 1) & 255)];
+        const bumpShade = (rVal - rRight) * 26;
 
-        // Layered organic strata: gray-matter cells -> myelin band -> white-matter tracts -> deep core
-        const tractWave =
-          Math.sin((x * 0.02 + Math.sin(y * 0.017) * 3.4) * 1.6) * 0.55 +
-          Math.cos(y * 0.042 - Math.sin(x * 0.013) * 2.4) * 0.45;
-        const fineCell = Math.sin(x * 0.145 + y * 0.095) * Math.cos(y * 0.135 - x * 0.075);
-        const microBump = Math.sin(x * 0.055 - y * 0.032) * 0.5 + Math.cos(x * 0.028 + y * 0.064) * 0.5;
-        const grain = (((x * 374761 + y * 668265) ^ (x * y)) & 255) / 255 - 0.5;
-
+        // Organic histological strata with slight noisy depth warp (removes rigid contour lines!)
+        const effDepth = depth + fVal * 4.5;
         let cr, cg, cb;
-        if (depth <= 16) {
-          const t = depth / 16;
-          cr = lerp(cOuter[0], cMid[0], t);
-          cg = lerp(cOuter[1], cMid[1], t);
-          cb = lerp(cOuter[2], cMid[2], t);
-        } else if (depth <= 24) {
-          // Subtle pale myelinated boundary halo
-          const t = Math.sin(((depth - 16) / 8) * Math.PI);
-          cr = lerp(cMid[0], cGlow[0], t * 0.24);
-          cg = lerp(cMid[1], cGlow[1], t * 0.22);
-          cb = lerp(cMid[2], cGlow[2], t * 0.22);
-        } else if (depth <= 85) {
-          const t = (depth - 24) / 61;
-          cr = lerp(cMid[0], cDeep[0], t);
-          cg = lerp(cMid[1], cDeep[1], t);
-          cb = lerp(cMid[2], cDeep[2], t);
+        if (effDepth <= 16) {
+          const t = effDepth < 0 ? 0 : effDepth * 0.0625;
+          cr = cOuterR + (cMidR - cOuterR) * t;
+          cg = cOuterG + (cMidG - cOuterG) * t;
+          cb = cOuterB + (cMidB - cOuterB) * t;
+        } else if (effDepth <= 26) {
+          // Luminous pale myelinated subcortical boundary band
+          const u = (effDepth - 16) * 0.1;
+          const bell = 4 * u * (1 - u);
+          cr = cMidR + (cGlowR - cMidR) * (bell * 0.28);
+          cg = cMidG + (cGlowG - cMidG) * (bell * 0.25);
+          cb = cMidB + (cGlowB - cMidB) * (bell * 0.24);
+        } else if (effDepth <= 88) {
+          const t = (effDepth - 26) * 0.01613;
+          cr = cMidR + (cDeepR - cMidR) * t;
+          cg = cMidG + (cDeepG - cMidG) * t;
+          cb = cMidB + (cDeepB - cMidB) * t;
         } else {
-          const t = clamp((depth - 85) / 125, 0, 1);
-          cr = lerp(cDeep[0], cCore[0], t);
-          cg = lerp(cDeep[1], cCore[1], t);
-          cb = lerp(cDeep[2], cCore[2], t);
+          let t = (effDepth - 88) * 0.008;
+          if (t > 1) t = 1;
+          cr = cDeepR + (cCoreR - cDeepR) * t;
+          cg = cDeepG + (cCoreG - cDeepG) * t;
+          cb = cDeepB + (cCoreB - cDeepB) * t;
         }
 
-        // Underside ambient occlusion near ceilings/overhangs
-        const underAO = isBot2 ? -18 : y < H - 10 && this.mask[(y + 10) * W + x] === 0 ? -10 : 0;
-        const mod = shade + tractWave * 14 + microBump * 7 + fineCell * 5.5 + grain * 7 + underAO;
-        data[p] = clamp(cr + mod, 0, 255);
-        data[p + 1] = clamp(cg + mod * 0.86, 0, 255);
-        data[p + 2] = clamp(cb + mod * 0.82, 0, 255);
+        const underAO =
+          canDn2 && mask[idx + W * 2] === 0 ? -20 : canDn10 && mask[idx + W * 10] === 0 ? -11 : 0;
+        const mod = shade + bumpShade + fVal * 16 + rVal * 13 + cVal * 7 + underAO;
+
+        let rr = (cr + mod) | 0;
+        let gg = (cg + mod * 0.86) | 0;
+        let bb = (cb + mod * 0.82) | 0;
+        data[p] = rr < 0 ? 0 : rr > 255 ? 255 : rr;
+        data[p + 1] = gg < 0 ? 0 : gg > 255 ? 255 : gg;
+        data[p + 2] = bb < 0 ? 0 : bb > 255 ? 255 : bb;
         data[p + 3] = 255;
       }
     }
@@ -570,54 +740,54 @@ class CorticalTerrain {
     ctx.save();
     ctx.globalCompositeOperation = 'source-atop';
 
-    // 1. Folded Cortical Sulci Grooves (paired shadow + specular highlight curves)
+    // 1. Folded Cortical Sulci Grooves (paired deep crease + wet specular highlight)
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    for (let i = 0; i < 42; i++) {
+    for (let i = 0; i < 48; i++) {
       let tx = 40 + r() * (W - 80);
-      let ty = 170 + r() * (H - 220);
-      let ang = r() - 0.5;
+      let ty = 155 + r() * (H - 205);
+      let ang = (r() - 0.5) * 1.1;
       const pts = [{ x: tx, y: ty }];
-      for (let s = 0; s < 12; s++) {
-        ang += (r() - 0.5) * 0.58;
-        tx += Math.cos(ang) * 26;
-        ty += Math.sin(ang) * 21;
+      for (let s = 0; s < 11; s++) {
+        ang += (r() - 0.5) * 0.62;
+        tx += Math.cos(ang) * 25;
+        ty += Math.sin(ang) * 20;
         pts.push({ x: tx, y: ty });
       }
-      ctx.strokeStyle = 'rgba(8, 3, 10, 0.16)';
+      ctx.strokeStyle = 'rgba(6, 2, 10, 0.22)';
       ctx.lineWidth = 6 + r() * 8;
       ctx.beginPath();
       pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(255, 228, 212, 0.08)';
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(255, 232, 218, 0.12)';
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x - 2, pt.y - 2.5) : ctx.lineTo(pt.x - 2, pt.y - 2.5)));
+      pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x - 2, pt.y - 2.6) : ctx.lineTo(pt.x - 2, pt.y - 2.6)));
       ctx.stroke();
     }
 
-    // 2. Branching Luminous Capillaries + Tiny Synaptic Pearl Nodes
-    for (let i = 0; i < 58; i++) {
+    // 2. Branching Luminous Capillary / Axon Vessels + Synaptic Pearl Nodes
+    for (let i = 0; i < 64; i++) {
       let vx = 55 + r() * (W - 110);
-      let vy = 120 + r() * (H - 175);
+      let vy = 115 + r() * (H - 165);
       let ang = (r() - 0.5) * Math.PI * 2;
-      const baseW = 1.4 + r() * 1.5;
+      const baseW = 1.5 + r() * 1.6;
       ctx.strokeStyle = theme.veinColor;
       ctx.lineWidth = baseW;
       ctx.beginPath();
       ctx.moveTo(vx, vy);
-      const steps = 8 + Math.floor(r() * 10);
+      const steps = 8 + Math.floor(r() * 9);
       for (let s = 0; s < steps; s++) {
-        ang += (r() - 0.5) * 0.9;
+        ang += (r() - 0.5) * 0.85;
         const nx = vx + Math.cos(ang) * (15 + r() * 11);
         const ny = vy + Math.sin(ang) * (15 + r() * 11);
         ctx.lineTo(nx, ny);
-        if (s > 2 && s % 3 === 0) {
+        if (s > 1 && s % 3 === 0) {
           ctx.stroke();
           ctx.beginPath();
           ctx.lineWidth = baseW * 0.52;
-          const bAng = ang + (r() < 0.5 ? 0.65 : -0.65);
+          const bAng = ang + (r() < 0.5 ? 0.68 : -0.68);
           const bx = nx + Math.cos(bAng) * 16;
           const by = ny + Math.sin(bAng) * 16;
           const ex = bx + Math.cos(bAng + 0.3) * 14;
@@ -626,11 +796,10 @@ class CorticalTerrain {
           ctx.lineTo(bx, by);
           ctx.lineTo(ex, ey);
           ctx.stroke();
-          // Delicate synaptic pearl node at branch tip
           ctx.fillStyle = theme.membraneEdge;
-          ctx.globalAlpha = 0.28;
+          ctx.globalAlpha = 0.34;
           ctx.beginPath();
-          ctx.arc(ex, ey, 1.8, 0, Math.PI * 2);
+          ctx.arc(ex, ey, 2.0, 0, Math.PI * 2);
           ctx.fill();
           ctx.globalAlpha = 1;
           ctx.lineWidth = baseW;
@@ -643,55 +812,67 @@ class CorticalTerrain {
       ctx.stroke();
     }
 
-    // 3. Glial Micro-Vacuoles & Depth Pores
-    for (let i = 0; i < 210; i++) {
+    // 3. Glial Micro-Vacuoles, Bioluminescent Pores & Depth Specks
+    for (let i = 0; i < 220; i++) {
       const cx = 55 + r() * (W - 110);
       const cy = 110 + r() * (H - 160);
-      const rad = 2.0 + r() * 6.5;
-      ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 228, 210, 0.12)' : 'rgba(10, 3, 8, 0.20)';
-      ctx.beginPath();
-      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-      ctx.fill();
-      if (i % 4 === 0 && rad > 4.2) {
-        ctx.strokeStyle = 'rgba(255, 224, 205, 0.18)';
-        ctx.lineWidth = 0.9;
-        ctx.stroke();
+      const rad = 1.8 + r() * 6.2;
+      if (i % 9 === 0) {
+        ctx.fillStyle = theme.uiAccent;
+        ctx.globalAlpha = 0.14;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 232, 215, 0.14)' : 'rgba(8, 2, 8, 0.22)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.fill();
+        if (i % 4 === 0 && rad > 4.0) {
+          ctx.strokeStyle = 'rgba(255, 230, 210, 0.20)';
+          ctx.lineWidth = 0.9;
+          ctx.stroke();
+        }
       }
     }
 
-    // 4. Glossy Membrane Beads along walkable top edges
+    // 4. Wet Specular Pia Membrane Beads along walkable top edges
     ctx.strokeStyle = theme.membraneEdge;
-    ctx.globalAlpha = 0.42;
-    ctx.lineWidth = 2.2;
+    ctx.globalAlpha = 0.48;
+    ctx.lineWidth = 2.3;
+    ctx.beginPath();
     for (const pt of topEdgePoints) {
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y + 1, 3.6, Math.PI * 1.1, Math.PI * 1.9);
-      ctx.stroke();
+      ctx.moveTo(pt.x - 3.2, pt.y + 0.5);
+      ctx.arc(pt.x, pt.y + 1.2, 3.6, Math.PI * 1.1, Math.PI * 1.9);
     }
+    ctx.stroke();
     ctx.restore();
 
-    // 5. Delicate Surface Receptor Micro-Tufts above walkable edges (outside source-atop!)
+    // 5. Delicate Surface Receptor Micro-Tufts above walkable edges (batched single stroke!)
     ctx.save();
     ctx.strokeStyle = theme.membraneGlow;
-    ctx.globalAlpha = 0.35;
+    ctx.globalAlpha = 0.38;
     ctx.lineWidth = 1.2;
     ctx.lineCap = 'round';
+    ctx.beginPath();
     for (let i = 0; i < topEdgePoints.length; i += 2) {
       const pt = topEdgePoints[i];
       if (pt.y < 140 || pt.y > H - 90) continue;
       const h = 3.5 + (i % 3) * 1.8;
       const sway = Math.sin(pt.x * 0.05) * 2.2;
-      ctx.beginPath();
       ctx.moveTo(pt.x, pt.y);
       ctx.quadraticCurveTo(pt.x + sway * 0.5, pt.y - h * 0.6, pt.x + sway, pt.y - h);
-      ctx.stroke();
     }
+    ctx.stroke();
     ctx.restore();
+
+    this.refreshMinimap();
   }
 
   isSolid(x, y) {
-    const ix = Math.floor(x);
-    const iy = Math.floor(y);
+    const ix = x | 0;
+    const iy = y | 0;
     if (ix < 0 || ix >= this.width || iy < 0 || iy >= this.height) return false;
     return this.mask[iy * this.width + ix] === 1;
   }
@@ -705,6 +886,7 @@ class CorticalTerrain {
     const y0 = clamp(Math.floor(cy - rInt), 0, H - 1);
     const y1 = clamp(Math.ceil(cy + rInt), 0, H - 1);
     const r2 = radius * radius;
+    const mask = this.mask;
 
     let pixelsRemoved = 0;
     for (let y = y0; y <= y1; y++) {
@@ -714,8 +896,8 @@ class CorticalTerrain {
       for (let x = x0; x <= x1; x++) {
         const dx = x - cx;
         if (dx * dx + dy2 <= r2) {
-          if (this.mask[row + x] === 1) {
-            this.mask[row + x] = 0;
+          if (mask[row + x] === 1) {
+            mask[row + x] = 0;
             pixelsRemoved++;
           }
         }
@@ -726,36 +908,36 @@ class CorticalTerrain {
     ctx.save();
     ctx.globalCompositeOperation = 'source-atop';
 
-    // Scorched gradient rim
-    const scorchGrad = ctx.createRadialGradient(cx, cy, radius * 0.72, cx, cy, radius + 15);
+    // Scorched gradient rim with glowing hot bio-char
+    const scorchGrad = ctx.createRadialGradient(cx, cy, radius * 0.7, cx, cy, radius + 16);
     scorchGrad.addColorStop(0, theme.scorchInner);
     scorchGrad.addColorStop(0.32, theme.scorchOuter);
-    scorchGrad.addColorStop(0.75, 'rgba(18, 6, 10, 0.55)');
+    scorchGrad.addColorStop(0.75, 'rgba(18, 6, 10, 0.58)');
     scorchGrad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = scorchGrad;
     ctx.beginPath();
-    ctx.arc(cx, cy, radius + 15, 0, Math.PI * 2);
+    ctx.arc(cx, cy, radius + 16, 0, Math.PI * 2);
     ctx.fill();
 
-    // Subtle radiating micro-fracture cracks around impact
+    // Radiating micro-fracture cracks around impact
     if (radius >= 24) {
       ctx.strokeStyle = theme.scorchOuter;
-      ctx.globalAlpha = 0.65;
+      ctx.globalAlpha = 0.68;
       ctx.lineWidth = 1.4;
-      const cracks = Math.min(8, Math.floor(radius / 9));
+      const cracks = Math.min(9, Math.floor(radius / 8));
+      ctx.beginPath();
       for (let i = 0; i < cracks; i++) {
         const a = (i / cracks) * Math.PI * 2 + Math.sin(cx + i * 2.1) * 0.4;
         const r1 = radius - 1;
-        const r2 = radius + 8 + ((i * 7) % 10);
-        ctx.beginPath();
+        const r2c = radius + 9 + ((i * 7) % 11);
         ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
         ctx.lineTo(
-          cx + Math.cos(a + 0.1) * ((r1 + r2) * 0.5),
-          cy + Math.sin(a + 0.1) * ((r1 + r2) * 0.5)
+          cx + Math.cos(a + 0.1) * ((r1 + r2c) * 0.5),
+          cy + Math.sin(a + 0.1) * ((r1 + r2c) * 0.5)
         );
-        ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
-        ctx.stroke();
+        ctx.lineTo(cx + Math.cos(a) * r2c, cy + Math.sin(a) * r2c);
       }
+      ctx.stroke();
       ctx.globalAlpha = 1;
     }
 
@@ -766,6 +948,7 @@ class CorticalTerrain {
     ctx.fill();
     ctx.restore();
 
+    if (pixelsRemoved > 0) this.refreshMinimap();
     return pixelsRemoved;
   }
 
@@ -831,7 +1014,6 @@ class CorticalTerrain {
       const x = Math.round(minX + r() * (maxX - minX));
       const y = Math.round(minY + r() * (maxY - minY));
       if (!this.isAreaClear(x, y, clearRadius)) continue;
-      // Prefer open air with solid ground somewhere below (so portals stay near action!)
       let hasGroundBelow = false;
       for (let py = y + clearRadius; py < waterLevel - 20; py += 12) {
         if (this.isSolid(x, py)) {
@@ -852,9 +1034,7 @@ class CorticalTerrain {
       const cHi = clamp(Math.floor(hiX), cLo + 20, this.width - 140);
       for (let i = 0; i < tries; i++) {
         const x = Math.round(cLo + r() * (cHi - cLo));
-        // Scan upward from just above water to locate a solid surface with >= 65px air shaft above it
         let airAbove = 0;
-        let lastSolidY = -1;
         for (let y = 36; y < waterLevel - 35; y++) {
           if (!this.isSolid(x, y)) {
             airAbove++;
@@ -866,7 +1046,6 @@ class CorticalTerrain {
               const maxSafeY = y - 36;
               if (maxSafeY < minSafeY) {
                 airAbove = 0;
-                lastSolidY = y;
                 continue;
               }
               const spawnY = underRoof
@@ -874,13 +1053,11 @@ class CorticalTerrain {
                 : clamp(Math.min(y - 140, 92), minSafeY, maxSafeY);
               if (!this.isAreaClear(x, spawnY, 14)) {
                 airAbove = 0;
-                lastSolidY = y;
                 continue;
               }
               return { x, y: spawnY, groundY: y };
             }
             airAbove = 0;
-            lastSolidY = y;
           }
         }
       }

@@ -24,6 +24,8 @@ class Neuron {
     this.facing = isTargetDummy ? -1 : 1;
     this.aimAngle = this.facing === 1 ? -0.42 : Math.PI + 0.42;
     this.grounded = false;
+    this.skidding = false;
+    this.skidDustAcc = 0;
     this.tumbling = false;
     this.tumbleAngle = 0;
     this.tumbleSpin = 0;
@@ -100,6 +102,7 @@ class Neuron {
     if (!this.alive) return true;
     if (this.dying) return false;
     if (this.rope.active) return false;
+    if (this.skidding) return false;
     return this.grounded && !this.tumbling && Math.hypot(this.vx, this.vy) < 18;
   }
 
@@ -107,6 +110,7 @@ class Neuron {
     this.vx += ix;
     this.vy += iy;
     this.grounded = false;
+    this.skidding = false;
     this.idleAction = 'none';
     this.squashX = 0.82;
     this.squashY = 1.24;
@@ -410,13 +414,19 @@ class Neuron {
       }
     }
 
-    if (this._collidesTerrain(terrain, this.x, this.y)) {
+    // Grounded standing/walking neurons only resolve overlap if their narrow torso core is actually embedded
+    // (prevents wide air-circle corners from shoving neurons backwards off gentle slopes!)
+    if (this.grounded && !this.tumbling && !this.skidding) {
+      if (this._collidesWalkCapsule(terrain, this.x, this.y, this.facing)) {
+        this._resolveOverlap(terrain);
+      }
+    } else if (this._collidesTerrain(terrain, this.x, this.y)) {
       this._resolveOverlap(terrain);
     }
 
-    // --- SMOOTH WALKING & SLOPE CLIMBING ---
+    // --- SMOOTH WORMS-STYLE WALKING & OBSTACLE/SLOPE CLIMBING ---
     this.isWalking = false;
-    if (input && this.grounded && !this.tumbling) {
+    if (input && this.grounded && !this.tumbling && !this.skidding) {
       const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
       if (moveDir !== 0) {
         if (this.facing !== moveDir) {
@@ -427,37 +437,60 @@ class Neuron {
         }
 
         const roleSpeedMult = !this.isTargetDummy && this.role && this.role.id === 'motor' ? 1.2 : 1.0;
-        const walkSpeed = 132 * roleSpeedMult;
+        const walkSpeed = 136 * roleSpeedMult;
         const totalMove = moveDir * walkSpeed * dt;
         const microSteps = Math.max(1, Math.ceil(Math.abs(totalMove) / 1.5));
         const dxStep = totalMove / microSteps;
 
         let movedAny = false;
+        let climbSum = 0;
         for (let m = 0; m < microSteps; m++) {
           const targetX = clamp(this.x + dxStep, 22, WORLD_WIDTH - 22);
           let climbed = false;
-          for (let climb = 0; climb <= 14; climb++) {
-            if (!this._collidesWalkBody(terrain, targetX, this.y - climb)) {
+          // Smoothly climb obstacles, crater rims and steep cortical ridges up to 18px!
+          for (let climb = 0; climb <= 18; climb++) {
+            const testY = this.y - climb;
+            if (
+              !this._collidesWalkCapsule(terrain, targetX, testY, moveDir) &&
+              !terrain.isSolid(targetX, testY + this.radius - 3)
+            ) {
               this.x = targetX;
-              this.y -= climb;
+              this.y = testY;
+              climbSum += climb;
               climbed = true;
               movedAny = true;
               break;
             }
           }
+          // Micro-duck tolerance (1-3px) so a tiny overhead pixel never traps a walking neuron
+          if (!climbed) {
+            for (let duck = 1; duck <= 3; duck++) {
+              const testY = this.y + duck;
+              if (!this._collidesWalkCapsule(terrain, targetX, testY, moveDir)) {
+                this.x = targetX;
+                this.y = testY;
+                climbed = true;
+                movedAny = true;
+                break;
+              }
+            }
+          }
           if (!climbed) break;
 
+          // Step smoothly down slopes up to 16px before detaching into air
           let dropped = 0;
-          while (dropped < 12 && !this._hasFooting(terrain, this.x, this.y + 1)) {
+          while (dropped < 16 && !this._hasFooting(terrain, this.x, this.y + 1)) {
             this.y += 1;
             dropped++;
           }
-          if (dropped >= 12 && !this._hasFooting(terrain, this.x, this.y + 1)) {
+          if (dropped >= 16 && !this._hasFooting(terrain, this.x, this.y + 1)) {
             this.grounded = false;
-            this.vx = moveDir * 48;
+            this.vx = moveDir * 52;
             this.fallPeakY = this.y;
             break;
           }
+          // Slight natural pace adjustment on steep climbs
+          if (climbSum >= 6) break;
         }
 
         if (movedAny) {
@@ -482,6 +515,67 @@ class Neuron {
           game.onPlayerMoved(this);
         }
       }
+    }
+
+    // --- WORMS-STYLE SKIDDING / SLIDING ALONG SLOPES ---
+    if (this.skidding && this.grounded) {
+      const slopeNorm = terrain.getSurfaceNormal(this.x, this.y + this.radius - 1);
+      // Gravity pulls skidding neuron down steeper slopes!
+      this.vx += slopeNorm.x * gravity * 0.48 * dt;
+      this.vx *= Math.pow(0.24, dt);
+      const slideMove = this.vx * dt;
+      const steps = Math.max(1, Math.ceil(Math.abs(slideMove) / 2));
+      const sx = slideMove / steps;
+      const sDir = sx >= 0 ? 1 : -1;
+      for (let i = 0; i < steps; i++) {
+        const tx = clamp(this.x + sx, 22, WORLD_WIDTH - 22);
+        let stepped = false;
+        for (let climb = 0; climb <= 12; climb++) {
+          if (!this._collidesWalkCapsule(terrain, tx, this.y - climb, sDir)) {
+            this.x = tx;
+            this.y -= climb;
+            stepped = true;
+            break;
+          }
+        }
+        if (!stepped) {
+          this.vx = -this.vx * 0.35;
+          break;
+        }
+        let dropped = 0;
+        while (dropped < 14 && !this._hasFooting(terrain, this.x, this.y + 1)) {
+          this.y += 1;
+          dropped++;
+        }
+        if (dropped >= 14 && !this._hasFooting(terrain, this.x, this.y + 1)) {
+          this.grounded = false;
+          this.skidding = false;
+          this.tumbling = Math.abs(this.vx) > 95;
+          if (this.tumbling) this.tumbleSpin = sDir * clamp(Math.abs(this.vx) * 0.04, 4, 12);
+          this.fallPeakY = this.y;
+          break;
+        }
+      }
+      this.skidDustAcc += dt;
+      if (this.skidDustAcc >= 0.065 && Math.abs(this.vx) > 36) {
+        this.skidDustAcc = 0;
+        game.particles.spawnSpark(
+          this.x - sDir * 4,
+          this.y + this.radius - 2,
+          -this.vx * 0.25 + randRange(-25, 25),
+          -randRange(22, 60),
+          game.theme.tissueOuter,
+          2.3,
+          0.35
+        );
+      }
+      if (this.grounded && Math.abs(this.vx) < 26 && Math.abs(slopeNorm.x) < 0.45) {
+        this.vx = 0;
+        this.skidding = false;
+      }
+      this._checkPortals(game);
+      this._checkWater(game);
+      return;
     }
 
     // --- GRAVITY & AIR PHYSICS ---
@@ -515,11 +609,11 @@ class Neuron {
           const normal = this._getCollisionNormal(terrain, nextX, nextY, this.vx, this.vy);
           const impactSpeed = -(this.vx * normal.x + this.vy * normal.y);
 
-          if (this.tumbling && impactSpeed > 120) {
-            const bounce = 0.38;
+          if (this.tumbling && impactSpeed > 130) {
+            const bounce = 0.36;
             this.vx += (1 + bounce) * impactSpeed * normal.x;
             this.vy += (1 + bounce) * impactSpeed * normal.y;
-            this.vx *= 0.74;
+            this.vx *= 0.76;
             this.tumbleSpin *= -0.55;
             this.squashX = 1.24;
             this.squashY = 0.78;
@@ -541,18 +635,27 @@ class Neuron {
               const fd = Math.floor((this.vy - 345) * 0.08);
               if (fd > 2) this.damage(fd, game);
             }
+            // Project landing momentum along slope tangent so fast landings skid/slide!
+            const tangentX = -normal.y;
+            const slideVx = this.vx * 0.78 + normal.x * Math.max(0, this.vy) * 0.22;
             this.vy = 0;
-            this.vx *= 0.35;
-            if (Math.abs(this.vx) < 16) this.vx = 0;
             this.grounded = true;
             this.tumbling = false;
             this.tumbleAngle = 0;
             this.fallPeakY = this.y;
+            if (Math.abs(slideVx) > 62 && Math.abs(tangentX) > 0.3) {
+              this.vx = clamp(slideVx, -340, 340);
+              this.skidding = true;
+              this.facing = this.vx >= 0 ? 1 : -1;
+            } else {
+              this.vx = Math.abs(slideVx * 0.35) < 16 ? 0 : slideVx * 0.35;
+              this.skidding = false;
+            }
           } else {
             if (impactSpeed > 0) {
               this.vx += 1.05 * impactSpeed * normal.x;
               this.vy += 1.05 * impactSpeed * normal.y;
-              this.vx *= 0.45;
+              this.vx *= 0.48;
               this.vy *= 0.55;
             }
             if (Math.hypot(this.vx, this.vy) < 28 && this._hasFooting(terrain, this.x, this.y + 4)) {
@@ -560,6 +663,7 @@ class Neuron {
               this.vy = 0;
               this.grounded = true;
               this.tumbling = false;
+              this.skidding = false;
               this.tumbleAngle = 0;
             }
           }
@@ -683,21 +787,22 @@ class Neuron {
     );
   }
 
-  _collidesWalkBody(terrain, cx, cy) {
-    const rx = this.radius - 4.5;
-    const ry = this.radius - 2.5;
+  _collidesWalkCapsule(terrain, cx, cy, moveDir = 1) {
+    // Slim torso capsule: leaves ankle zone (cy + 8 .. cy + 12) free so gentle slopes & crater rims never snag!
+    const frontX = cx + moveDir * 5.5;
+    const backX = cx - moveDir * 4.0;
     return (
-      terrain.isSolid(cx, cy + ry) ||
-      terrain.isSolid(cx, cy - ry) ||
-      terrain.isSolid(cx + rx, cy) ||
-      terrain.isSolid(cx - rx, cy) ||
-      terrain.isSolid(cx + rx * 0.75, cy - ry * 0.65) ||
-      terrain.isSolid(cx - rx * 0.75, cy - ry * 0.65)
+      terrain.isSolid(cx, cy) ||
+      terrain.isSolid(cx, cy - 8.5) ||
+      terrain.isSolid(frontX, cy - 2) ||
+      terrain.isSolid(frontX, cy - 7.5) ||
+      terrain.isSolid(frontX, cy + 5.5) ||
+      terrain.isSolid(backX, cy - 3)
     );
   }
 
   _collidesTerrain(terrain, cx, cy) {
-    const r = this.radius - 2;
+    const r = this.radius - 3;
     return (
       terrain.isSolid(cx, cy + r) ||
       terrain.isSolid(cx, cy - r) ||
@@ -715,11 +820,21 @@ class Neuron {
       this.alive = false;
       this.dying = false;
       this.inWater = true;
+      this.skidding = false;
       this.rope.active = false;
       this.hp = 0;
       game.audio.playSplash();
-      game.particles.spawnWaterSplash(this.x, game.waterLevel, game.theme, 28);
-      game.particles.spawnCallout(this.x, game.waterLevel - 40, 'В ЛИКВОР!', '#38f2d8');
+      game.particles.spawnWaterSplash(this.x, game.waterLevel, game.theme, 32);
+      game.particles.rings.push({
+        x: this.x,
+        y: game.waterLevel,
+        r: 6,
+        maxR: 46,
+        color: game.theme.waterFoam,
+        life: 0.5,
+        maxLife: 0.5,
+      });
+      game.particles.spawnCallout(this.x, game.waterLevel - 40, '💧 В ЛИКВОР!', '#38f2d8');
       if (this.isTargetDummy) game.onTrainingTargetDestroyed(this);
       else game.addKillFeed(`💧 ${this.name} (${this.team.name}) растворился в ликворе!`);
     }
@@ -727,21 +842,23 @@ class Neuron {
 }
 
 // ============================================================================
-// Iconic Worms Running Sheep (Bio-Impulsive Runner!)
+// Iconic Worms Running Sheep & Mad Herd Charger!
 // ============================================================================
 class RunningSheep {
-  constructor(x, y, dir, owner, weapon, overdrive = false) {
+  constructor(x, y, dir, owner, weapon, overdrive = false, variant = 'sheep') {
     this.x = x;
     this.y = y;
     this.dir = dir >= 0 ? 1 : -1;
-    this.vx = this.dir * 195;
+    this.variant = variant; // 'sheep' | 'charger' (mad_herd)
+    this.runSpeed = variant === 'charger' ? 245 : 195;
+    this.vx = this.dir * this.runSpeed;
     this.vy = -120;
     this.owner = owner;
     this.weapon = weapon;
     this.overdrive = overdrive;
     this.alive = true;
-    this.fuse = 6.0;
-    this.hopTimer = 0.25;
+    this.fuse = variant === 'charger' ? 4.4 : 6.0;
+    this.hopTimer = 0.22;
     this.phase = 0;
     this.grounded = false;
     this.radius = 12;
@@ -750,7 +867,7 @@ class RunningSheep {
   update(dt, game) {
     if (!this.alive) return;
     this.fuse -= dt;
-    this.phase += dt * 16;
+    this.phase += dt * (this.variant === 'charger' ? 20 : 16);
     this.hopTimer -= dt;
 
     if (this.fuse <= 0) {
@@ -760,7 +877,7 @@ class RunningSheep {
 
     const t = game.terrain;
     this.vy += game.getGravity() * dt;
-    this.vx = this.dir * 195;
+    this.vx = this.dir * this.runSpeed;
     if (this.portalCooldown > 0) this.portalCooldown = Math.max(0, this.portalCooldown - dt);
 
     const substeps = Math.max(1, Math.ceil((Math.hypot(this.vx, this.vy) * dt) / 5));
@@ -773,7 +890,7 @@ class RunningSheep {
       // Bounce off world walls
       if (nx <= 24 || nx >= WORLD_WIDTH - 24) {
         this.dir *= -1;
-        this.vx = this.dir * 195;
+        this.vx = this.dir * this.runSpeed;
       }
 
       // Ceiling collision bounce (cavern / fortress roofs)
@@ -807,7 +924,7 @@ class RunningSheep {
 
       if (!moved) {
         this.dir *= -1;
-        this.vx = this.dir * 195;
+        this.vx = this.dir * this.runSpeed;
         this.vy = Math.min(this.vy, -155);
         game.audio.playBounce(0.5);
         break;
@@ -1272,6 +1389,98 @@ class BioMine {
   }
 }
 
+// ============================================================================
+// Legendary Crate-Only Weapon: Titanium Monolith (Concrete Donkey homage!)
+// ============================================================================
+class MonolithDrop {
+  constructor(x, owner, weapon, overdrive = false) {
+    this.x = clamp(x, 60, WORLD_WIDTH - 60);
+    this.y = -55;
+    this.vy = 260;
+    this.owner = owner;
+    this.weapon = weapon;
+    this.overdrive = overdrive;
+    this.alive = true;
+    this.bouncesLeft = 5;
+    this.slamCooldown = 0;
+    this.w = 48;
+    this.h = 56;
+    this.age = 0;
+  }
+
+  update(dt, game) {
+    if (!this.alive) return;
+    this.age += dt;
+    if (this.slamCooldown > 0) this.slamCooldown -= dt;
+    if (this.age > 9.5) {
+      this.alive = false;
+      return;
+    }
+
+    this.vy += game.getGravity() * 1.48 * dt;
+    this.vy = Math.min(this.vy, 980);
+    const substeps = Math.max(1, Math.ceil((Math.abs(this.vy) * dt) / 6));
+    const sdt = dt / substeps;
+
+    for (let s = 0; s < substeps; s++) {
+      this.y += this.vy * sdt;
+      if (this.y >= game.waterLevel + 10) {
+        this.alive = false;
+        game.audio.playSplash();
+        game.particles.spawnWaterSplash(this.x, game.waterLevel, game.theme, 44);
+        game.particles.rings.push({
+          x: this.x,
+          y: game.waterLevel,
+          r: 12,
+          maxR: 92,
+          color: game.theme.waterFoam,
+          life: 0.65,
+          maxLife: 0.65,
+        });
+        return;
+      }
+
+      if (this.vy > 0 && this.slamCooldown <= 0) {
+        const hitGround =
+          game.terrain.isSolid(this.x, this.y + 24) ||
+          game.terrain.isSolid(this.x - 16, this.y + 24) ||
+          game.terrain.isSolid(this.x + 16, this.y + 24);
+        let hitNeuron = false;
+        for (const n of game.neurons) {
+          if (!n.alive || n.dying) continue;
+          if (Math.abs(n.x - this.x) < 30 && Math.abs(n.y - this.y) < 34) {
+            hitNeuron = true;
+            break;
+          }
+        }
+        if (hitGround || hitNeuron) {
+          const dmgMult = (this.overdrive ? 1.35 : 1.0) * game.activeBioEvent.dmgMult;
+          game.audio.playMonolithSlam?.();
+          game.explode(
+            this.x,
+            this.y + 18,
+            this.weapon.blastRadius * (this.overdrive ? 1.15 : 1),
+            this.weapon.damage * dmgMult,
+            this.weapon.knockback,
+            this.owner,
+            { color: '#f59e0b', overdrive: this.overdrive, isSupernova: this.bouncesLeft === 5 }
+          );
+          this.bouncesLeft--;
+          if (this.bouncesLeft <= 0) {
+            // Final smash keeps plummeting straight through to the liquor!
+            this.slamCooldown = 0.24;
+            this.vy = Math.max(this.vy * 0.6, 320);
+          } else {
+            this.vy = -410;
+            this.slamCooldown = 0.2;
+          }
+          break;
+        }
+      }
+    }
+  }
+}
+
 class NeuroCrate {
   constructor(x, y, kind) {
     this.x = x;
@@ -1280,7 +1489,19 @@ class NeuroCrate {
     this.kind = kind;
     this.alive = true;
     this.parachuting = true;
+    this.justCut = false;
     this.bob = nextRand() * Math.PI * 2;
+  }
+
+  cutParachute(game) {
+    if (!this.alive || !this.parachuting) return false;
+    this.parachuting = false;
+    this.justCut = true;
+    this.vy = Math.max(this.vy, 215);
+    const col = this.kind === 'medkit' ? '#4ade80' : this.kind === 'overdrive' ? '#fef08a' : '#f59e0b';
+    game.particles.spawnDetachedCanopy(this.x, this.y - 30, col);
+    game.particles.spawnBurst(this.x, this.y - 16, col, 8, game.settings.particlesMult);
+    return true;
   }
 
   update(dt, game) {
@@ -1289,7 +1510,7 @@ class NeuroCrate {
 
     if (!game.terrain.isSolid(this.x, this.y + 12)) {
       if (this.parachuting) {
-        this.vy = 62;
+        this.vy = 58;
         const driftX = clamp(this.x + game.wind * 0.14 * dt, 60, WORLD_WIDTH - 60);
         const leadX = driftX + Math.sign(game.wind) * 10;
         if (
@@ -1301,21 +1522,31 @@ class NeuroCrate {
           this.x = driftX;
         }
       } else {
-        this.vy += game.getGravity() * dt;
+        this.vy += game.getGravity() * 1.15 * dt;
       }
       const nextY = this.y + this.vy * dt;
       if (nextY >= game.waterLevel) {
         this.alive = false;
-        game.particles.spawnWaterSplash(this.x, game.waterLevel, game.theme, 10);
+        game.audio.playSplash();
+        game.particles.spawnWaterSplash(this.x, game.waterLevel, game.theme, 12);
         return;
       }
       if (game.terrain.isSolid(this.x, nextY + 12) || game.terrain.isSolid(this.x, nextY)) {
+        if (this.justCut || this.vy > 180) {
+          game.audio.playBounce(0.45);
+          game.particles.spawnBurst(this.x, this.y + 10, game.theme.tissueOuter, 8, game.settings.particlesMult);
+        }
         this.parachuting = false;
+        this.justCut = false;
         this.vy = 0;
       } else {
         this.y = nextY;
       }
     } else {
+      if (this.justCut) {
+        this.justCut = false;
+        game.audio.playBounce(0.35);
+      }
       this.parachuting = false;
       this.vy = 0;
     }
@@ -1331,25 +1562,40 @@ class NeuroCrate {
 
   collect(neuron, game) {
     this.alive = false;
-    game.audio.playPickup();
     const team = game.teams[neuron.teamIndex];
 
     if (this.kind === 'medkit') {
+      game.audio.playPickup();
       neuron.heal(35, game);
       game.addKillFeed(`💊 ${neuron.name} подобрал Дофамин (+35 HP)`);
+      game.particles.spawnBurst(this.x, this.y, '#4ade80', 16);
     } else if (this.kind === 'overdrive') {
+      game.audio.playPickup();
       team.charge = Math.min(100, team.charge + 55);
       game.particles.spawnDamageText(neuron.x, neuron.y - 30, '+55% ЗАРЯД ⚡', '#fef08a');
       game.addKillFeed(`⚡ ${neuron.name} усилил Овердрайв команды!`);
+      game.particles.spawnBurst(this.x, this.y, '#fef08a', 18);
     } else {
-      const rarePool = ['supernova', 'banana', 'sheep', 'homing', 'airstrike', 'girder', 'dynamite'];
-      const pickedId = rarePool[Math.floor(nextRand() * rarePool.length)];
+      // Weapon crate: 68% chance for Crate-Only Legendary Unique Weapon, 32% rare standard!
+      const legendaryPool = ['donkey', 'armageddon', 'mad_herd', 'vampire_ray'];
+      const rarePool = ['supernova', 'banana', 'sheep', 'homing', 'airstrike', 'dynamite'];
+      const isLegend = nextRand() < 0.68;
+      const pool = isLegend ? legendaryPool : rarePool;
+      const pickedId = pool[Math.floor(nextRand() * pool.length)];
       const w = WEAPON_BY_ID[pickedId];
       team.ammo[pickedId] = (team.ammo[pickedId] || 0) + 1;
-      game.particles.spawnDamageText(neuron.x, neuron.y - 30, `+1 ${w.short}`, '#67e8f9');
-      game.addKillFeed(`📦 ${neuron.name} нашёл: ${w.icon} ${w.name}`);
+      if (isLegend) {
+        game.audio.playLegendaryPickup?.();
+        game.particles.spawnCallout(neuron.x, neuron.y - 38, `🌟 ЛЕГЕНДА: ${w.icon} ${w.short}!`, '#fef08a');
+        game.addKillFeed(`🌟 ${neuron.name} нашёл уникальное оружие: ${w.icon} ${w.name}!`);
+        game.particles.spawnBurst(this.x, this.y, '#f59e0b', 26);
+      } else {
+        game.audio.playPickup();
+        game.particles.spawnDamageText(neuron.x, neuron.y - 30, `+1 ${w.short}`, '#67e8f9');
+        game.addKillFeed(`📦 ${neuron.name} нашёл: ${w.icon} ${w.name}`);
+        game.particles.spawnBurst(this.x, this.y, '#7efce9', 16);
+      }
     }
-    game.particles.spawnBurst(this.x, this.y, '#7efce9', 16);
     game.syncHud();
   }
 }
@@ -1422,6 +1668,8 @@ class ParticleSystem {
     this.debris = [];
     this.smoke = [];
     this.embers = [];
+    this.canopies = [];
+    this.drainOrbs = [];
   }
 
   clear() {
@@ -1432,10 +1680,40 @@ class ParticleSystem {
     this.debris.length = 0;
     this.smoke.length = 0;
     this.embers.length = 0;
+    this.canopies.length = 0;
+    this.drainOrbs.length = 0;
+  }
+
+  spawnDetachedCanopy(x, y, color = '#67e8f9') {
+    this.canopies.push({
+      x,
+      y,
+      vx: (Math.random() - 0.5) * 35,
+      vy: -42,
+      rot: (Math.random() - 0.5) * 0.4,
+      vrot: (Math.random() < 0.5 ? -1 : 1) * (1.2 + Math.random() * 1.4),
+      color,
+      life: 1.5,
+      maxLife: 1.5,
+    });
+  }
+
+  spawnDrainOrb(x, y, targetNeuron, color = '#ec4899') {
+    if (!targetNeuron || this.drainOrbs.length > 40) return;
+    this.drainOrbs.push({
+      x,
+      y,
+      vx: (Math.random() - 0.5) * 180,
+      vy: -60 - Math.random() * 120,
+      target: targetNeuron,
+      color,
+      life: 1.1,
+      maxLife: 1.1,
+    });
   }
 
   spawnSpark(x, y, vx, vy, color, size = 3, life = 0.6) {
-    if (this.sparks.length > 560) return;
+    if (this.sparks.length > 500) return;
     this.sparks.push({ x, y, vx, vy, color, size, life, maxLife: life });
   }
 
@@ -1467,7 +1745,7 @@ class ParticleSystem {
 
     const smokeCount = Math.round((4 + radius * 0.11) * mult);
     for (let i = 0; i < smokeCount; i++) {
-      if (this.smoke.length > 90) break;
+      if (this.smoke.length > 85) break;
       const a = Math.random() * Math.PI * 2;
       const d = Math.random() * radius * 0.45;
       this.smoke.push({
@@ -1499,7 +1777,7 @@ class ParticleSystem {
 
     const debrisCount = Math.round((6 + radius * 0.15) * mult);
     for (let i = 0; i < debrisCount; i++) {
-      if (this.debris.length > 200) break;
+      if (this.debris.length > 180) break;
       const a = -Math.PI + Math.random() * Math.PI;
       const spd = 95 + Math.random() * 265;
       this.debris.push({
@@ -1548,19 +1826,32 @@ class ParticleSystem {
   }
 
   spawnDamageText(x, y, text, color) {
-    this.texts.push({ x, y, text, color, vy: -48, life: 1.45, maxLife: 1.45, big: false });
+    // Stagger vertically when multi-hits happen on the same spot
+    let ty = y;
+    for (const existing of this.texts) {
+      if (Math.abs(existing.x - x) < 34 && Math.abs(existing.y - ty) < 16) {
+        ty -= 16;
+      }
+    }
+    this.texts.push({ x, y: ty, text, color, vy: -48, life: 1.45, maxLife: 1.45, big: false });
   }
 
   spawnCallout(x, y, text, color) {
     this.texts.push({ x, y, text, color, vy: -32, life: 1.85, maxLife: 1.85, big: true });
   }
 
-  update(dt, gravity) {
+  update(dt, gravity, wind = 0) {
+    const removeSwap = (arr, i) => {
+      const last = arr.length - 1;
+      if (i !== last) arr[i] = arr[last];
+      arr.pop();
+    };
+
     for (let i = this.sparks.length - 1; i >= 0; i--) {
       const p = this.sparks[i];
       p.life -= dt;
       if (p.life <= 0) {
-        this.sparks.splice(i, 1);
+        removeSwap(this.sparks, i);
         continue;
       }
       p.vy += gravity * 0.42 * dt;
@@ -1573,9 +1864,10 @@ class ParticleSystem {
       const sm = this.smoke[i];
       sm.life -= dt;
       if (sm.life <= 0) {
-        this.smoke.splice(i, 1);
+        removeSwap(this.smoke, i);
         continue;
       }
+      sm.vx += wind * 0.25 * dt;
       sm.x += sm.vx * dt;
       sm.y += sm.vy * dt;
       sm.r += 16 * dt;
@@ -1590,7 +1882,7 @@ class ParticleSystem {
       const d = this.debris[i];
       d.life -= dt;
       if (d.life <= 0) {
-        this.debris.splice(i, 1);
+        removeSwap(this.debris, i);
         continue;
       }
       d.vy += gravity * 0.92 * dt;
@@ -1603,7 +1895,7 @@ class ParticleSystem {
       const r = this.rings[i];
       r.life -= dt;
       if (r.life <= 0) {
-        this.rings.splice(i, 1);
+        removeSwap(this.rings, i);
         continue;
       }
       const p = 1 - r.life / r.maxLife;
@@ -1612,7 +1904,42 @@ class ParticleSystem {
 
     for (let i = this.lightnings.length - 1; i >= 0; i--) {
       this.lightnings[i].life -= dt;
-      if (this.lightnings[i].life <= 0) this.lightnings.splice(i, 1);
+      if (this.lightnings[i].life <= 0) removeSwap(this.lightnings, i);
+    }
+
+    for (let i = this.canopies.length - 1; i >= 0; i--) {
+      const c = this.canopies[i];
+      c.life -= dt;
+      if (c.life <= 0) {
+        removeSwap(this.canopies, i);
+        continue;
+      }
+      c.vx += wind * 0.45 * dt;
+      c.vy = lerp(c.vy, -18, 1 - Math.exp(-dt * 2.5));
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      c.rot += c.vrot * dt;
+    }
+
+    for (let i = this.drainOrbs.length - 1; i >= 0; i--) {
+      const o = this.drainOrbs[i];
+      o.life -= dt;
+      if (o.life <= 0 || !o.target || !o.target.alive) {
+        removeSwap(this.drainOrbs, i);
+        continue;
+      }
+      const dx = o.target.x - o.x;
+      const dy = o.target.y - o.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      if (dist < 14) {
+        removeSwap(this.drainOrbs, i);
+        continue;
+      }
+      const steer = 1 - Math.exp(-dt * 9.5);
+      o.vx = lerp(o.vx, (dx / dist) * 520, steer);
+      o.vy = lerp(o.vy, (dy / dist) * 520, steer);
+      o.x += o.vx * dt;
+      o.y += o.vy * dt;
     }
 
     for (let i = this.texts.length - 1; i >= 0; i--) {
