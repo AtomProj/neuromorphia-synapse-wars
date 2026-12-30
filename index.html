@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%2338d9c0'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%2306151c'/%3E%3C/svg%3E" />
-  <title>NEUROMORPHIA · SYNAPSE WARS — Артиллерия нейронов</title>
-  <meta name="description" content="Neuromorphia: Synapse Wars — пошаговая физическая артиллерия в стиле Worms с живыми анимированными нейронами, синаптическими порталами, разрушаемой корой мозга и умными ботами." />
+  <title>NEUROMORPHIA · NEURONS (Нейронс) — Артиллерия нейронов</title>
+  <meta name="description" content="NEURONS (Нейронс) — пошаговая физическая артиллерия нейронов из экосистемы Neuromorphia: разрушаемая кора мозга, 21 вид оружия, квантовые порталы A⇄B, вход через Почту и MAX и онлайн-бои." />
   <style>/* ==========================================================================
-   SYNAPSE WARS — Bioluminescent Organic-Scientific Interface Styles
+   NEURONS (Нейронс) — Bioluminescent Organic-Scientific Interface Styles
    ========================================================================== */
 
 :root {
@@ -233,13 +233,16 @@ select {
 }
 
 .btn-primary {
-  flex: 1 1 200px;
   background: var(--brand-accent);
   border-color: var(--brand-accent);
   color: #04151c;
   font-weight: 800;
   font-size: 1rem;
   padding: 13px 22px;
+}
+
+.lobby-actions > .btn-primary {
+  flex: 1 1 200px;
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -1683,10 +1686,178 @@ kbd {
   }
 }
 
+/* ==================== V3 NEURONS REBRAND & EMAIL / MAX AUTH MODAL ==================== */
+.title-ru-badge {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 8px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #05161c;
+  background: linear-gradient(135deg, #38d9c0, #7efce9);
+}
+
+.btn-auth-email {
+  background: rgba(56, 217, 192, 0.16);
+  border-color: rgba(56, 217, 192, 0.52);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.btn-auth-email:hover:not(:disabled) {
+  background: rgba(56, 217, 192, 0.28);
+}
+
+.btn-auth-max {
+  background: linear-gradient(135deg, rgba(79, 70, 229, 0.85), rgba(124, 58, 237, 0.85));
+  border-color: rgba(167, 139, 250, 0.65);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.btn-auth-max:hover:not(:disabled) {
+  filter: brightness(1.12);
+  background: linear-gradient(135deg, rgba(79, 70, 229, 0.95), rgba(124, 58, 237, 0.95));
+}
+
+.atab-btn {
+  padding: 9px 14px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 0.86rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.atab-btn.active {
+  color: var(--brand-accent);
+  border-bottom-color: var(--brand-accent);
+}
+
+.auth-subpills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.auth-subpill {
+  padding: 7px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.auth-subpill.active {
+  background: rgba(56, 217, 192, 0.2);
+  border-color: var(--brand-accent);
+  color: var(--text);
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.field input[type='email'],
+.field input[type='password'] {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 0.9rem;
+}
+
+.auth-msg {
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 0.81rem;
+  line-height: 1.4;
+  border: 1px solid rgba(56, 217, 192, 0.35);
+  background: rgba(56, 217, 192, 0.12);
+  color: var(--text);
+}
+
+.auth-msg.error {
+  border-color: rgba(251, 113, 101, 0.55);
+  background: rgba(251, 113, 101, 0.12);
+  color: #fca5a5;
+}
+
+.max-auth-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(167, 139, 250, 0.38);
+  background: rgba(79, 70, 229, 0.09);
+}
+
+.max-code-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px dashed rgba(167, 139, 250, 0.55);
+}
+
+.max-code-val {
+  font-family: var(--font-mono);
+  font-size: 1.35rem;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  color: #c4b5fd;
+}
+
+.max-wait-status {
+  font-size: 0.8rem;
+  color: #c4b5fd;
+  text-align: center;
+  font-weight: 600;
+}
+
+.provider-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  background: rgba(167, 139, 250, 0.2);
+  color: #c4b5fd;
+  vertical-align: middle;
+}
+
+.online-auth-btns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+
 </style>
 </head>
 <body>
-  <canvas id="game-canvas" aria-label="Игровое поле Neuromorphia Synapse Wars"></canvas>
+  <canvas id="game-canvas" aria-label="Игровое поле Neuromorphia NEURONS"></canvas>
 
   <!-- ==================== LOBBY SCREEN ==================== -->
   <main id="lobby-screen" class="lobby-overlay">
@@ -1694,21 +1865,26 @@ kbd {
       <header class="lobby-header">
         <div>
           <span class="brand-eyebrow">NEUROMORPHIA UNIVERSE</span>
-          <h1 id="lobby-title" class="lobby-title">SYNAPSE WARS</h1>
+          <h1 id="lobby-title" class="lobby-title">NEURONS <span class="title-ru-badge">НЕЙРОНС</span></h1>
           <p class="lobby-subtitle">
-            Пошаговая артиллерия в духе Worms: разрушаемая кора мозга, живые нейроны со специализациями,
-            квантовые порталы A⇄B, цепной резонанс и тактические боты.
+            Пошаговая артиллерия нейронов (Нейронс вместо Вормс): разрушаемая кора мозга,
+            живые нейроны со специализациями, квантовые порталы A⇄B, цепной резонанс и онлайн-бои.
           </p>
         </div>
       </header>
 
-      <!-- Account Strip (optional sign-in, never blocks solo/training play) -->
+      <!-- Account Strip (Email or MAX sign-in; solo & training work without login) -->
       <div id="lobby-account-bar" class="account-strip">
         <div id="acct-signed-out" class="acct-row">
           <span class="acct-hint">Войдите, чтобы играть онлайн, копить опыт и сохранять логи боёв</span>
-          <button id="btn-google-signin" type="button" class="btn btn-compact btn-google">
-            <span class="g-dot" aria-hidden="true">G</span> Войти через Google
-          </button>
+          <div class="acct-btns">
+            <button id="btn-open-auth-email" type="button" class="btn btn-compact btn-auth-email">
+              ✉️ Почта
+            </button>
+            <button id="btn-open-auth-max" type="button" class="btn btn-compact btn-auth-max">
+              💬 MAX
+            </button>
+          </div>
         </div>
         <div id="acct-signed-in" class="acct-row" hidden>
           <div class="acct-info">
@@ -1917,7 +2093,7 @@ kbd {
   <div id="settings-dialog" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div class="modal-card">
       <div class="dialog-head">
-        <h2 id="settings-title">Настройки Synapse Wars</h2>
+        <h2 id="settings-title">Настройки NEURONS</h2>
         <button type="button" class="btn btn-compact close-x" data-close-modal aria-label="Закрыть">✕</button>
       </div>
 
@@ -2218,10 +2394,15 @@ kbd {
 
       <div class="dialog-body">
         <div id="online-auth-gate" class="online-gate" hidden>
-          <p>Для создания комнат, приглашения друзей и сохранения статистики войдите в аккаунт.</p>
-          <button id="btn-online-signin" type="button" class="btn btn-google">
-            <span class="g-dot" aria-hidden="true">G</span> Войти через Google
-          </button>
+          <p>Для создания комнат, приглашения друзей и сохранения статистики войдите в аккаунт NEURONS.</p>
+          <div class="online-auth-btns">
+            <button id="btn-online-auth-email" type="button" class="btn btn-auth-email">
+              ✉️ Войти по Почте
+            </button>
+            <button id="btn-online-auth-max" type="button" class="btn btn-auth-max">
+              💬 Войти через MAX
+            </button>
+          </div>
           <div id="online-auth-err" class="acct-error" hidden></div>
         </div>
 
@@ -2404,10 +2585,102 @@ kbd {
     </div>
   </div>
 
+  <!-- ==================== EMAIL & MAX MESSENGER AUTH MODAL ==================== -->
+  <div id="auth-dialog" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <div class="modal-card modal-card-sm">
+      <div class="dialog-head">
+        <h2 id="auth-title">🔐 Вход в NEURONS</h2>
+        <button type="button" class="btn btn-compact close-x" data-close-modal aria-label="Закрыть">✕</button>
+      </div>
+      <div class="tabs-bar" role="tablist">
+        <button type="button" class="atab-btn active" role="tab" aria-selected="true" data-atab="email">✉️ Почта</button>
+        <button type="button" class="atab-btn" role="tab" aria-selected="false" data-atab="max">💬 Мессенджер MAX</button>
+      </div>
+      <div class="dialog-body">
+        <!-- EMAIL AUTH PANE -->
+        <div class="auth-pane" data-apane="email">
+          <div class="auth-subpills" style="margin-bottom:10px">
+            <button type="button" class="auth-subpill active" data-email-mode="login">Вход</button>
+            <button type="button" class="auth-subpill" data-email-mode="register">Регистрация</button>
+            <button type="button" class="auth-subpill" data-email-mode="otp">Код на почту</button>
+          </div>
+
+          <form id="auth-email-pwd-form" class="auth-form">
+            <div class="field">
+              <label for="auth-email-input">Электронная почта</label>
+              <input id="auth-email-input" type="email" required autocomplete="email" placeholder="you@motomov.ru" />
+            </div>
+            <div class="field" id="auth-nick-field" hidden>
+              <label for="auth-nick-input">Никнейм в игре</label>
+              <input id="auth-nick-input" type="text" maxlength="20" autocomplete="nickname" placeholder="Например: Аксон" />
+            </div>
+            <div class="field">
+              <label for="auth-pwd-input">Пароль (от 6 символов)</label>
+              <input id="auth-pwd-input" type="password" required minlength="6" maxlength="128" autocomplete="current-password" placeholder="••••••" />
+            </div>
+            <button id="btn-auth-email-submit" type="submit" class="btn btn-primary">🔓 Войти</button>
+          </form>
+
+          <form id="auth-email-otp-form" class="auth-form" hidden>
+            <div class="field">
+              <label for="auth-otp-email">Электронная почта</label>
+              <input id="auth-otp-email" type="email" required autocomplete="email" placeholder="you@motomov.ru" />
+            </div>
+            <button id="btn-send-otp" type="button" class="btn btn-accent-outline">📨 Отправить 6-значный код</button>
+            <div id="auth-otp-verify-block" class="auth-form" hidden>
+              <div class="field">
+                <label for="auth-otp-code">Код из письма (6 цифр)</label>
+                <input id="auth-otp-code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456" />
+              </div>
+              <div class="field">
+                <label for="auth-otp-nick">Никнейм (для нового аккаунта)</label>
+                <input id="auth-otp-nick" type="text" maxlength="20" placeholder="Необязательно" />
+              </div>
+              <button id="btn-verify-otp" type="submit" class="btn btn-primary">✓ Подтвердить и войти</button>
+            </div>
+          </form>
+
+          <div id="auth-email-msg" class="auth-msg" hidden style="margin-top:10px"></div>
+        </div>
+
+        <!-- MAX MESSENGER AUTH PANE -->
+        <div class="auth-pane" data-apane="max" hidden>
+          <p style="margin:0 0 10px;font-size:0.84rem;color:var(--text-muted);line-height:1.45">
+            Быстрый вход без пароля через российский мессенджер <strong>MAX</strong>. Подходит для сайта и мини-приложения MAX.
+          </p>
+
+          <div id="max-unconfigured-note" class="hint-banner" hidden>
+            Бот MAX на этом сервере ещё не подключён: добавьте <code>MAX_BOT_TOKEN</code> и <code>MAX_BOT_USERNAME</code> в файл <code>.env</code> (инструкция в <code>DEPLOY_RU_VPS.md</code>). Пока вы можете мгновенно войти через вкладку <strong>«✉️ Почта»</strong>!
+          </div>
+
+          <div id="max-challenge-box" class="max-auth-box" hidden>
+            <a id="btn-max-deeplink" href="#" target="_blank" rel="noopener" class="btn btn-auth-max" style="text-decoration:none;width:100%">
+              💬 Открыть бота в MAX и войти
+            </a>
+            <div style="font-size:0.75rem;color:var(--text-muted);text-align:center">
+              Или отправьте боту в MAX этот одноразовый код:
+            </div>
+            <div class="max-code-row">
+              <span id="max-short-code" class="max-code-val">------</span>
+              <button id="btn-copy-max-code" type="button" class="btn btn-compact">📋 Код</button>
+            </div>
+            <div id="max-wait-status" class="max-wait-status">⏳ Ожидаем подтверждения в мессенджере MAX...</div>
+          </div>
+
+          <button id="btn-max-start" type="button" class="btn btn-auth-max" style="width:100%;margin-top:10px">
+            💬 Получить ссылку для входа через MAX
+          </button>
+
+          <div id="auth-max-msg" class="auth-msg" hidden style="margin-top:10px"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   
   <script>// ---- config.js ----
 // ============================================================================
-// NEUROMORPHIA: SYNAPSE WARS — Config, Seeded PRNG, Themes, 17 Weapons & Roles
+// NEUROMORPHIA: NEURONS (Нейронс) — Config, Seeded PRNG, Themes, 21 Weapons & Roles
 // ============================================================================
 
 const WORLD_WIDTH = 2000;
@@ -2893,7 +3166,7 @@ const WEAPONS = [
     knockback: 580,
     retreatSec: 2.0,
     color: '#f0abfc',
-    desc: 'Знаменитая Овца из Worms! Бежит по кочкам, отскакивает от стен; нажмите Пробел/Огонь ещё раз для подрыва (или 6 сек).',
+    desc: 'Легендарный Бегущий Импульс! Мчится по кочкам, отскакивает от стен; нажмите Пробел/Огонь ещё раз для подрыва (или 6 сек).',
   },
   {
     id: 'airstrike',
@@ -3075,7 +3348,7 @@ const WEAPONS = [
     ammo: Infinity,
     retreatSec: 0,
     color: '#94a3b8',
-    desc: 'Завершить ход без выстрела (как Skip Go в Worms), сохранив позицию и боезапас.',
+    desc: 'Завершить ход без выстрела (пропуск хода), сохранив позицию и боезапас.',
   },
 ];
 
@@ -3159,7 +3432,9 @@ const DEFAULT_SETTINGS = {
 
 function loadSettings() {
   try {
-    const raw = localStorage.getItem('neuromorphia_sw_settings_v3');
+    const raw =
+      localStorage.getItem('neuromorphia_neurons_settings_v1') ||
+      localStorage.getItem('neuromorphia_sw_settings_v3');
     if (!raw) return { ...DEFAULT_SETTINGS };
     const parsed = JSON.parse(raw);
     return { ...DEFAULT_SETTINGS, ...parsed };
@@ -3170,7 +3445,7 @@ function loadSettings() {
 
 function saveSettings(settings) {
   try {
-    localStorage.setItem('neuromorphia_sw_settings_v3', JSON.stringify(settings));
+    localStorage.setItem('neuromorphia_neurons_settings_v1', JSON.stringify(settings));
   } catch {}
 }
 
@@ -7340,7 +7615,7 @@ class BotAI {
 
 // ---- renderer.js ----
 // ============================================================================
-// NEUROMORPHIA: SYNAPSE WARS — Sleek Bioluminescent Neuron & 22-Action Renderer
+// NEUROMORPHIA: NEURONS (Нейронс) — Sleek Bioluminescent Neuron & 22-Action Renderer
 // ============================================================================
 
 class GameRenderer {
@@ -9687,7 +9962,7 @@ class GameRenderer {
 
 // ---- game.js ----
 // ============================================================================
-// NEUROMORPHIA: SYNAPSE WARS — 17 Weapons, Co-op/PvP Sync & Telemetry Engine
+// NEUROMORPHIA: NEURONS (Нейронс) — 21 Weapons, Co-op/PvP Sync & Telemetry Engine
 // ============================================================================
 
 class SynapseGame {
@@ -12569,7 +12844,7 @@ class SynapseGame {
 
 // ---- ui.js ----
 // ============================================================================
-// NEUROMORPHIA: SYNAPSE WARS — UI Controller, Online Lobby & Profile Modals
+// NEUROMORPHIA: NEURONS (Нейронс) — UI Controller, Email/MAX Auth & Online Lobby
 // ============================================================================
 
 function initUI(game) {
@@ -12592,8 +12867,9 @@ function initUI(game) {
   const controlsDialog = $('controls-dialog');
   const onlineDialog = $('online-dialog');
   const profileDialog = $('profile-dialog');
+  const authDialog = $('auth-dialog');
 
-  const allModals = [settingsDialog, pauseDialog, victoryDialog, controlsDialog, onlineDialog, profileDialog];
+  const allModals = [settingsDialog, pauseDialog, victoryDialog, controlsDialog, onlineDialog, profileDialog, authDialog];
   const openTimestamps = new WeakMap();
 
   function isModalOpen(el) {
@@ -12610,9 +12886,20 @@ function initUI(game) {
     el.hidden = false;
   }
 
+  let maxPollTimer = null;
+  function stopMaxPolling() {
+    if (maxPollTimer) {
+      clearInterval(maxPollTimer);
+      maxPollTimer = null;
+    }
+  }
+
   function closeModal(el) {
     if (!el || el.hidden) return;
     el.hidden = true;
+    if (el === authDialog) {
+      stopMaxPolling();
+    }
     if (el === onlineDialog && !game.isOnline) {
       stopLobbyRoomsSub();
     }
@@ -12621,7 +12908,7 @@ function initUI(game) {
     }
   }
 
-  for (const el of [settingsDialog, controlsDialog, pauseDialog, onlineDialog, profileDialog]) {
+  for (const el of [settingsDialog, controlsDialog, pauseDialog, onlineDialog, profileDialog, authDialog]) {
     el.addEventListener('click', (e) => {
       if (e.target !== el) return;
       const openedAt = openTimestamps.get(el) || 0;
@@ -12724,9 +13011,11 @@ function initUI(game) {
     openModal(controlsDialog);
   });
 
-  // ---- AUTH STRIP & ONLINE ROOMS CONTROLLER ----
+  // ---- AUTH STRIP, EMAIL / MAX MODAL & ONLINE ROOMS CONTROLLER ----
   let lobbyRoomsUnsub = null;
   let waitingRoom = null;
+  let authEmailMode = 'login'; // 'login' | 'register' | 'otp'
+  let activeMaxChallenge = null;
 
   function stopLobbyRoomsSub() {
     if (lobbyRoomsUnsub) {
@@ -12735,19 +13024,225 @@ function initUI(game) {
     }
   }
 
-  function renderAuthError(targetEl, res) {
-    if (!targetEl) return;
-    if (!res || !res.error) {
-      targetEl.hidden = true;
-      targetEl.innerHTML = '';
+  function setAuthMsg(el, text, isError = false) {
+    if (!el) return;
+    if (!text) {
+      el.hidden = true;
+      el.textContent = '';
+      el.classList.remove('error');
       return;
     }
-    targetEl.hidden = false;
-    const extLink = res.openExternalUrl
-      ? ` <a href="${esc(res.openExternalUrl)}" target="_blank" rel="noopener">Открыть в браузере для входа</a>`
-      : '';
-    targetEl.innerHTML = `${esc(res.error)}${extLink}`;
+    el.hidden = false;
+    el.textContent = text;
+    el.classList.toggle('error', isError);
   }
+
+  function switchAuthTab(tabName) {
+    document.querySelectorAll('.atab-btn').forEach((b) => {
+      const act = b.dataset.atab === tabName;
+      b.classList.toggle('active', act);
+      b.setAttribute('aria-selected', String(act));
+    });
+    document.querySelectorAll('.auth-pane').forEach((p) => {
+      p.hidden = p.dataset.apane !== tabName;
+    });
+    setAuthMsg($('auth-email-msg'), '');
+    setAuthMsg($('auth-max-msg'), '');
+    if (tabName === 'max') {
+      syncMaxTabStatus();
+    } else {
+      stopMaxPolling();
+    }
+  }
+
+  function setEmailSubMode(mode) {
+    authEmailMode = mode;
+    document.querySelectorAll('[data-email-mode]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.emailMode === mode);
+    });
+    $('auth-email-pwd-form').hidden = mode === 'otp';
+    $('auth-email-otp-form').hidden = mode !== 'otp';
+    $('auth-nick-field').hidden = mode !== 'register';
+    $('btn-auth-email-submit').textContent = mode === 'register' ? '✨ Создать аккаунт' : '🔓 Войти';
+    setAuthMsg($('auth-email-msg'), '');
+  }
+
+  function syncMaxTabStatus() {
+    const cfg = window.CloudSync?.getAuthConfig?.();
+    const maxReady = Boolean(cfg?.providers?.maxBot);
+    $('max-unconfigured-note').hidden = maxReady;
+    $('btn-max-start').hidden = !maxReady;
+    if (!maxReady) {
+      $('max-challenge-box').hidden = true;
+    }
+  }
+
+  function openAuthModal(defaultTab = 'email') {
+    stopMaxPolling();
+    activeMaxChallenge = null;
+    $('max-challenge-box').hidden = true;
+    setEmailSubMode('login');
+    switchAuthTab(defaultTab);
+    openModal(authDialog);
+    if (defaultTab === 'max') {
+      const cfg = window.CloudSync?.getAuthConfig?.();
+      if (cfg?.providers?.maxBot) {
+        triggerMaxChallengeStart();
+      }
+    }
+  }
+
+  function onSuccessfulSignIn() {
+    stopMaxPolling();
+    closeModal(authDialog);
+    const pending = window.CloudSync?.getPendingInviteCode?.();
+    if (pending) {
+      openOnlineModal();
+      tryJoinCode(pending);
+    } else if (isModalOpen(onlineDialog)) {
+      refreshOnlineModalView();
+    }
+  }
+
+  document.querySelectorAll('.atab-btn').forEach((b) => {
+    b.addEventListener('click', () => switchAuthTab(b.dataset.atab));
+  });
+  document.querySelectorAll('[data-email-mode]').forEach((b) => {
+    b.addEventListener('click', () => setEmailSubMode(b.dataset.emailMode));
+  });
+
+  $('btn-open-auth-email').addEventListener('click', (e) => {
+    e.stopPropagation();
+    openAuthModal('email');
+  });
+  $('btn-open-auth-max').addEventListener('click', (e) => {
+    e.stopPropagation();
+    openAuthModal('max');
+  });
+  $('btn-online-auth-email').addEventListener('click', (e) => {
+    e.stopPropagation();
+    openAuthModal('email');
+  });
+  $('btn-online-auth-max').addEventListener('click', (e) => {
+    e.stopPropagation();
+    openAuthModal('max');
+  });
+
+  $('auth-email-pwd-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!window.CloudSync) return;
+    const msgEl = $('auth-email-msg');
+    const submitBtn = $('btn-auth-email-submit');
+    const email = $('auth-email-input').value.trim();
+    const password = $('auth-pwd-input').value;
+    const displayName = $('auth-nick-input').value.trim();
+    setAuthMsg(msgEl, '');
+    submitBtn.disabled = true;
+    try {
+      if (authEmailMode === 'register') {
+        await window.CloudSync.registerEmail({ email, password, displayName });
+      } else {
+        await window.CloudSync.loginEmail({ email, password });
+      }
+      $('auth-pwd-input').value = '';
+      onSuccessfulSignIn();
+    } catch (err) {
+      setAuthMsg(msgEl, err.message || 'Не удалось выполнить вход.', true);
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+
+  $('btn-send-otp').addEventListener('click', async () => {
+    if (!window.CloudSync) return;
+    const msgEl = $('auth-email-msg');
+    const email = $('auth-otp-email').value.trim();
+    const btn = $('btn-send-otp');
+    setAuthMsg(msgEl, '');
+    btn.disabled = true;
+    try {
+      await window.CloudSync.sendEmailCode(email);
+      $('auth-otp-verify-block').hidden = false;
+      setAuthMsg(msgEl, 'Код отправлен на почту! Проверьте «Входящие» и «Спам» (действует 10 мин).', false);
+    } catch (err) {
+      setAuthMsg(msgEl, err.message || 'Не удалось отправить код.', true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('auth-email-otp-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!window.CloudSync) return;
+    const msgEl = $('auth-email-msg');
+    const btn = $('btn-verify-otp');
+    const email = $('auth-otp-email').value.trim();
+    const code = $('auth-otp-code').value.trim();
+    const displayName = $('auth-otp-nick').value.trim();
+    setAuthMsg(msgEl, '');
+    btn.disabled = true;
+    try {
+      await window.CloudSync.verifyEmailCode({ email, code, displayName });
+      $('auth-otp-code').value = '';
+      onSuccessfulSignIn();
+    } catch (err) {
+      setAuthMsg(msgEl, err.message || 'Неверный код.', true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  async function triggerMaxChallengeStart() {
+    if (!window.CloudSync) return;
+    const msgEl = $('auth-max-msg');
+    const btn = $('btn-max-start');
+    setAuthMsg(msgEl, '');
+    stopMaxPolling();
+    btn.disabled = true;
+    try {
+      const ch = await window.CloudSync.startMaxLogin();
+      activeMaxChallenge = ch;
+      $('btn-max-deeplink').href = ch.deeplink;
+      $('max-short-code').textContent = ch.shortCode;
+      $('max-wait-status').textContent = '⏳ Ожидаем подтверждения в мессенджере MAX...';
+      $('max-challenge-box').hidden = false;
+      btn.textContent = '🔄 Обновить ссылку MAX';
+
+      maxPollTimer = setInterval(async () => {
+        if (!activeMaxChallenge || !isModalOpen(authDialog)) {
+          stopMaxPolling();
+          return;
+        }
+        try {
+          const st = await window.CloudSync.pollMaxStatus(activeMaxChallenge.challengeId);
+          if (st.status === 'authenticated') {
+            $('max-wait-status').textContent = '✅ Вход через MAX подтверждён!';
+            onSuccessfulSignIn();
+          } else if (st.status === 'expired' || st.status === 'not_found') {
+            stopMaxPolling();
+            $('max-wait-status').textContent = '⌛ Ссылка устарела — нажмите «Обновить ссылку MAX».';
+          }
+        } catch {}
+      }, 2000);
+    } catch (err) {
+      setAuthMsg(msgEl, err.message || 'MAX вход пока недоступен.', true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  $('btn-max-start').addEventListener('click', () => triggerMaxChallengeStart());
+  $('btn-copy-max-code').addEventListener('click', async () => {
+    const code = $('max-short-code').textContent;
+    if (!code || code === '------') return;
+    try {
+      await navigator.clipboard.writeText(`/login ${code}`);
+      $('btn-copy-max-code').textContent = '✓ Скопировано';
+      setTimeout(() => {
+        $('btn-copy-max-code').textContent = '📋 Код';
+      }, 1800);
+    } catch {}
+  });
 
   function updateAccountStrip(state) {
     const { user, profile, serverAvailable } = state || {};
@@ -12767,7 +13262,13 @@ function initUI(game) {
       const name = profile?.displayName || user.displayName || 'Игрок';
       const lvl = profile?.level || 1;
       const xp = profile?.xp || 0;
-      $('acct-name').textContent = name;
+      const viaMax = Array.isArray(user.authProviders) && user.authProviders.includes('max');
+      const badgeHtml = viaMax
+        ? '<span class="provider-badge">MAX</span>'
+        : user.email
+          ? '<span class="provider-badge">✉️</span>'
+          : '';
+      $('acct-name').innerHTML = `${esc(name)}${badgeHtml}`;
       $('acct-lvl').textContent = `Уровень ${lvl} · ${xp} XP`;
       const avatar = $('acct-avatar');
       const photo = profile?.photoURL || user.photoURL || '';
@@ -12789,24 +13290,6 @@ function initUI(game) {
     }
   }
 
-  async function handleSignInClick(errEl) {
-    if (!window.CloudSync) return;
-    errEl.hidden = true;
-    const res = await window.CloudSync.signIn();
-    if (!res.ok) {
-      renderAuthError(errEl, res);
-    } else {
-      renderAuthError(errEl, null);
-      const pending = window.CloudSync.getPendingInviteCode();
-      if (pending) {
-        openOnlineModal();
-        tryJoinCode(pending);
-      }
-    }
-  }
-
-  $('btn-google-signin').addEventListener('click', () => handleSignInClick($('acct-auth-error')));
-  $('btn-online-signin').addEventListener('click', () => handleSignInClick($('online-auth-err')));
   $('btn-signout').addEventListener('click', async () => {
     waitingRoom = null;
     stopLobbyRoomsSub();
@@ -13721,7 +14204,7 @@ function initUI(game) {
     },
     togglePause,
     closeTopModal() {
-      for (const m of [controlsDialog, settingsDialog, pauseDialog, onlineDialog, profileDialog]) {
+      for (const m of [authDialog, controlsDialog, settingsDialog, pauseDialog, onlineDialog, profileDialog]) {
         if (isModalOpen(m)) {
           closeModal(m);
           return;

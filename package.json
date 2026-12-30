@@ -1,7 +1,7 @@
 {
-  "name": "neuromorphia-synapse-wars",
-  "version": "2.0.0",
-  "description": "Neuromorphia: Synapse Wars — multiplayer Worms-style turn-based neuron artillery with accounts, rooms, XP, and match logs",
+  "name": "neuromorphia-neurons",
+  "version": "3.0.0",
+  "description": "NEURONS (Нейронс) — браузерная пошаговая артиллерия нейронов для экосистемы Neuromorphia с авторизацией через Почту и MAX, PostgreSQL/SQLite и онлайн-мультиплеером",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
@@ -9,10 +9,8 @@
   },
   "dependencies": {
     "express": "^4.21.2",
-    "firebase-admin": "^13.0.2"
-  },
-  "devDependencies": {
-    "firebase": "^11.3.1"
+    "nodemailer": "^6.9.16",
+    "pg": "^8.13.1"
   },
   "engines": {
     "node": ">=22"

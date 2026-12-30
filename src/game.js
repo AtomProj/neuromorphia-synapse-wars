@@ -1,5 +1,5 @@
 // ============================================================================
-// NEUROMORPHIA: SYNAPSE WARS — 17 Weapons, Co-op/PvP Sync & Telemetry Engine
+// NEUROMORPHIA: NEURONS (Нейронс) — 21 Weapons, Co-op/PvP Sync & Telemetry Engine
 // ============================================================================
 
 class SynapseGame {

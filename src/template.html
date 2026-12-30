@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%2338d9c0'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%2306151c'/%3E%3C/svg%3E" />
-  <title>NEUROMORPHIA · SYNAPSE WARS — Артиллерия нейронов</title>
-  <meta name="description" content="Neuromorphia: Synapse Wars — пошаговая физическая артиллерия в стиле Worms с живыми анимированными нейронами, синаптическими порталами, разрушаемой корой мозга и умными ботами." />
+  <title>NEUROMORPHIA · NEURONS (Нейронс) — Артиллерия нейронов</title>
+  <meta name="description" content="NEURONS (Нейронс) — пошаговая физическая артиллерия нейронов из экосистемы Neuromorphia: разрушаемая кора мозга, 21 вид оружия, квантовые порталы A⇄B, вход через Почту и MAX и онлайн-бои." />
   <style>/*__INLINE_CSS__*/</style>
 </head>
 <body>
-  <canvas id="game-canvas" aria-label="Игровое поле Neuromorphia Synapse Wars"></canvas>
+  <canvas id="game-canvas" aria-label="Игровое поле Neuromorphia NEURONS"></canvas>
 
   <!-- ==================== LOBBY SCREEN ==================== -->
   <main id="lobby-screen" class="lobby-overlay">
@@ -17,21 +17,26 @@
       <header class="lobby-header">
         <div>
           <span class="brand-eyebrow">NEUROMORPHIA UNIVERSE</span>
-          <h1 id="lobby-title" class="lobby-title">SYNAPSE WARS</h1>
+          <h1 id="lobby-title" class="lobby-title">NEURONS <span class="title-ru-badge">НЕЙРОНС</span></h1>
           <p class="lobby-subtitle">
-            Пошаговая артиллерия в духе Worms: разрушаемая кора мозга, живые нейроны со специализациями,
-            квантовые порталы A⇄B, цепной резонанс и тактические боты.
+            Пошаговая артиллерия нейронов (Нейронс вместо Вормс): разрушаемая кора мозга,
+            живые нейроны со специализациями, квантовые порталы A⇄B, цепной резонанс и онлайн-бои.
           </p>
         </div>
       </header>
 
-      <!-- Account Strip (optional sign-in, never blocks solo/training play) -->
+      <!-- Account Strip (Email or MAX sign-in; solo & training work without login) -->
       <div id="lobby-account-bar" class="account-strip">
         <div id="acct-signed-out" class="acct-row">
           <span class="acct-hint">Войдите, чтобы играть онлайн, копить опыт и сохранять логи боёв</span>
-          <button id="btn-google-signin" type="button" class="btn btn-compact btn-google">
-            <span class="g-dot" aria-hidden="true">G</span> Войти через Google
-          </button>
+          <div class="acct-btns">
+            <button id="btn-open-auth-email" type="button" class="btn btn-compact btn-auth-email">
+              ✉️ Почта
+            </button>
+            <button id="btn-open-auth-max" type="button" class="btn btn-compact btn-auth-max">
+              💬 MAX
+            </button>
+          </div>
         </div>
         <div id="acct-signed-in" class="acct-row" hidden>
           <div class="acct-info">
@@ -240,7 +245,7 @@
   <div id="settings-dialog" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div class="modal-card">
       <div class="dialog-head">
-        <h2 id="settings-title">Настройки Synapse Wars</h2>
+        <h2 id="settings-title">Настройки NEURONS</h2>
         <button type="button" class="btn btn-compact close-x" data-close-modal aria-label="Закрыть">✕</button>
       </div>
 
@@ -541,10 +546,15 @@
 
       <div class="dialog-body">
         <div id="online-auth-gate" class="online-gate" hidden>
-          <p>Для создания комнат, приглашения друзей и сохранения статистики войдите в аккаунт.</p>
-          <button id="btn-online-signin" type="button" class="btn btn-google">
-            <span class="g-dot" aria-hidden="true">G</span> Войти через Google
-          </button>
+          <p>Для создания комнат, приглашения друзей и сохранения статистики войдите в аккаунт NEURONS.</p>
+          <div class="online-auth-btns">
+            <button id="btn-online-auth-email" type="button" class="btn btn-auth-email">
+              ✉️ Войти по Почте
+            </button>
+            <button id="btn-online-auth-max" type="button" class="btn btn-auth-max">
+              💬 Войти через MAX
+            </button>
+          </div>
           <div id="online-auth-err" class="acct-error" hidden></div>
         </div>
 
@@ -722,6 +732,98 @@
           <div id="match-logs-list" class="logs-list">
             <div class="empty-note">Загрузка истории боёв...</div>
           </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== EMAIL & MAX MESSENGER AUTH MODAL ==================== -->
+  <div id="auth-dialog" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <div class="modal-card modal-card-sm">
+      <div class="dialog-head">
+        <h2 id="auth-title">🔐 Вход в NEURONS</h2>
+        <button type="button" class="btn btn-compact close-x" data-close-modal aria-label="Закрыть">✕</button>
+      </div>
+      <div class="tabs-bar" role="tablist">
+        <button type="button" class="atab-btn active" role="tab" aria-selected="true" data-atab="email">✉️ Почта</button>
+        <button type="button" class="atab-btn" role="tab" aria-selected="false" data-atab="max">💬 Мессенджер MAX</button>
+      </div>
+      <div class="dialog-body">
+        <!-- EMAIL AUTH PANE -->
+        <div class="auth-pane" data-apane="email">
+          <div class="auth-subpills" style="margin-bottom:10px">
+            <button type="button" class="auth-subpill active" data-email-mode="login">Вход</button>
+            <button type="button" class="auth-subpill" data-email-mode="register">Регистрация</button>
+            <button type="button" class="auth-subpill" data-email-mode="otp">Код на почту</button>
+          </div>
+
+          <form id="auth-email-pwd-form" class="auth-form">
+            <div class="field">
+              <label for="auth-email-input">Электронная почта</label>
+              <input id="auth-email-input" type="email" required autocomplete="email" placeholder="you@motomov.ru" />
+            </div>
+            <div class="field" id="auth-nick-field" hidden>
+              <label for="auth-nick-input">Никнейм в игре</label>
+              <input id="auth-nick-input" type="text" maxlength="20" autocomplete="nickname" placeholder="Например: Аксон" />
+            </div>
+            <div class="field">
+              <label for="auth-pwd-input">Пароль (от 6 символов)</label>
+              <input id="auth-pwd-input" type="password" required minlength="6" maxlength="128" autocomplete="current-password" placeholder="••••••" />
+            </div>
+            <button id="btn-auth-email-submit" type="submit" class="btn btn-primary">🔓 Войти</button>
+          </form>
+
+          <form id="auth-email-otp-form" class="auth-form" hidden>
+            <div class="field">
+              <label for="auth-otp-email">Электронная почта</label>
+              <input id="auth-otp-email" type="email" required autocomplete="email" placeholder="you@motomov.ru" />
+            </div>
+            <button id="btn-send-otp" type="button" class="btn btn-accent-outline">📨 Отправить 6-значный код</button>
+            <div id="auth-otp-verify-block" class="auth-form" hidden>
+              <div class="field">
+                <label for="auth-otp-code">Код из письма (6 цифр)</label>
+                <input id="auth-otp-code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456" />
+              </div>
+              <div class="field">
+                <label for="auth-otp-nick">Никнейм (для нового аккаунта)</label>
+                <input id="auth-otp-nick" type="text" maxlength="20" placeholder="Необязательно" />
+              </div>
+              <button id="btn-verify-otp" type="submit" class="btn btn-primary">✓ Подтвердить и войти</button>
+            </div>
+          </form>
+
+          <div id="auth-email-msg" class="auth-msg" hidden style="margin-top:10px"></div>
+        </div>
+
+        <!-- MAX MESSENGER AUTH PANE -->
+        <div class="auth-pane" data-apane="max" hidden>
+          <p style="margin:0 0 10px;font-size:0.84rem;color:var(--text-muted);line-height:1.45">
+            Быстрый вход без пароля через российский мессенджер <strong>MAX</strong>. Подходит для сайта и мини-приложения MAX.
+          </p>
+
+          <div id="max-unconfigured-note" class="hint-banner" hidden>
+            Бот MAX на этом сервере ещё не подключён: добавьте <code>MAX_BOT_TOKEN</code> и <code>MAX_BOT_USERNAME</code> в файл <code>.env</code> (инструкция в <code>DEPLOY_RU_VPS.md</code>). Пока вы можете мгновенно войти через вкладку <strong>«✉️ Почта»</strong>!
+          </div>
+
+          <div id="max-challenge-box" class="max-auth-box" hidden>
+            <a id="btn-max-deeplink" href="#" target="_blank" rel="noopener" class="btn btn-auth-max" style="text-decoration:none;width:100%">
+              💬 Открыть бота в MAX и войти
+            </a>
+            <div style="font-size:0.75rem;color:var(--text-muted);text-align:center">
+              Или отправьте боту в MAX этот одноразовый код:
+            </div>
+            <div class="max-code-row">
+              <span id="max-short-code" class="max-code-val">------</span>
+              <button id="btn-copy-max-code" type="button" class="btn btn-compact">📋 Код</button>
+            </div>
+            <div id="max-wait-status" class="max-wait-status">⏳ Ожидаем подтверждения в мессенджере MAX...</div>
+          </div>
+
+          <button id="btn-max-start" type="button" class="btn btn-auth-max" style="width:100%;margin-top:10px">
+            💬 Получить ссылку для входа через MAX
+          </button>
+
+          <div id="auth-max-msg" class="auth-msg" hidden style="margin-top:10px"></div>
         </div>
       </div>
     </div>

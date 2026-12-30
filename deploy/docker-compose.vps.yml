@@ -1,0 +1,56 @@
+# ============================================================================
+# NEUROMORPHIA · NEURONS — Standalone Docker Compose for motomov.ru VPS
+# Uses pgvector/pgvector:pg16 so Neuromorphia can share this exact DB later!
+# Usage:
+#   cp .env.vps.example .env && nano .env
+#   docker compose -f deploy/docker-compose.vps.yml --env-file .env up -d --build
+# ============================================================================
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: neuromorph_pgvector
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-neuromorph}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-neuromorph_strong_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-neuromorph}
+    volumes:
+      - neuromorph_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-neuromorph} -d ${POSTGRES_DB:-neuromorph}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - neuromorphia_net
+
+  neurons:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: neuromorphia_neurons
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - ../.env
+    environment:
+      STORAGE_DRIVER: postgres
+      DATABASE_URL: postgresql://${POSTGRES_USER:-neuromorph}:${POSTGRES_PASSWORD:-neuromorph_strong_pass}@db:5432/${POSTGRES_DB:-neuromorph}
+      HOST: 0.0.0.0
+      PORT: 8080
+    ports:
+      # Bind to localhost only — Nginx terminates TLS on 80/443 for motomov.ru!
+      - "127.0.0.1:8080:8080"
+    networks:
+      - neuromorphia_net
+
+volumes:
+  neuromorph_pgdata:
+    name: neuromorph_pgdata
+
+networks:
+  neuromorphia_net:
+    name: neuromorphia_net

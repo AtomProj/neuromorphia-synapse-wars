@@ -1,0 +1,79 @@
+# ============================================================================
+# NEUROMORPHIA ECOSYSTEM — Unified Multi-App Compose Blueprint (motomov.ru)
+# Runs BOTH:
+#   1. Neuromorphia (Python FastAPI + React) at https://motomov.ru/        (:8000)
+#   2. NEURONS      (Node 22 Express Game)   at https://motomov.ru/neurons (:8080)
+# Both apps share ONE PostgreSQL 16 + pgvector DB and ONE SESSION_SECRET!
+#
+# Expected folder layout on VPS:
+#   /opt/motomov/
+#     ├── neuromorphia/     (git clone AtomProj/neuromorphia or neuromorph-test)
+#     └── neurons/          (git clone AtomProj/neuromorphia-synapse-wars)
+# ============================================================================
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: neuromorph_pgvector
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-neuromorph}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-neuromorph_strong_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-neuromorph}
+    volumes:
+      - neuromorph_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-neuromorph} -d ${POSTGRES_DB:-neuromorph}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - neuromorphia_net
+
+  neurons:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: neuromorphia_neurons
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - ../.env
+    environment:
+      PUBLIC_URL: https://motomov.ru/neurons
+      BASE_PATH: /neurons
+      STORAGE_DRIVER: postgres
+      DATABASE_URL: postgresql://${POSTGRES_USER:-neuromorph}:${POSTGRES_PASSWORD:-neuromorph_strong_pass}@db:5432/${POSTGRES_DB:-neuromorph}
+      HOST: 0.0.0.0
+      PORT: 8080
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks:
+      - neuromorphia_net
+
+  # Uncomment once /opt/motomov/neuromorphia is cloned alongside /opt/motomov/neurons:
+  # neuromorphia:
+  #   build:
+  #     context: ../../neuromorphia
+  #   container_name: neuromorphia_core
+  #   restart: unless-stopped
+  #   depends_on:
+  #     db:
+  #       condition: service_healthy
+  #   environment:
+  #     DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-neuromorph}:${POSTGRES_PASSWORD:-neuromorph_strong_pass}@db:5432/${POSTGRES_DB:-neuromorph}
+  #     SESSION_SECRET: ${SESSION_SECRET}
+  #   ports:
+  #     - "127.0.0.1:8000:8000"
+  #   networks:
+  #     - neuromorphia_net
+
+volumes:
+  neuromorph_pgdata:
+    name: neuromorph_pgdata
+
+networks:
+  neuromorphia_net:
+    name: neuromorphia_net

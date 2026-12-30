@@ -1,0 +1,19 @@
+[Unit]
+Description=NEUROMORPHIA NEURONS (Node.js 22 Artillery Game Server)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/motomov/neurons
+EnvironmentFile=/opt/motomov/neurons/.env
+ExecStart=/usr/bin/node /opt/motomov/neurons/server.js
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

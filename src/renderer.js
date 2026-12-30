@@ -1,5 +1,5 @@
 // ============================================================================
-// NEUROMORPHIA: SYNAPSE WARS — Sleek Bioluminescent Neuron & 22-Action Renderer
+// NEUROMORPHIA: NEURONS (Нейронс) — Sleek Bioluminescent Neuron & 22-Action Renderer
 // ============================================================================
 
 class GameRenderer {

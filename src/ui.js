@@ -1,5 +1,5 @@
 // ============================================================================
-// NEUROMORPHIA: SYNAPSE WARS — UI Controller, Online Lobby & Profile Modals
+// NEUROMORPHIA: NEURONS (Нейронс) — UI Controller, Email/MAX Auth & Online Lobby
 // ============================================================================
 
 function initUI(game) {
@@ -22,8 +22,9 @@ function initUI(game) {
   const controlsDialog = $('controls-dialog');
   const onlineDialog = $('online-dialog');
   const profileDialog = $('profile-dialog');
+  const authDialog = $('auth-dialog');
 
-  const allModals = [settingsDialog, pauseDialog, victoryDialog, controlsDialog, onlineDialog, profileDialog];
+  const allModals = [settingsDialog, pauseDialog, victoryDialog, controlsDialog, onlineDialog, profileDialog, authDialog];
   const openTimestamps = new WeakMap();
 
   function isModalOpen(el) {
@@ -40,9 +41,20 @@ function initUI(game) {
     el.hidden = false;
   }
 
+  let maxPollTimer = null;
+  function stopMaxPolling() {
+    if (maxPollTimer) {
+      clearInterval(maxPollTimer);
+      maxPollTimer = null;
+    }
+  }
+
   function closeModal(el) {
     if (!el || el.hidden) return;
     el.hidden = true;
+    if (el === authDialog) {
+      stopMaxPolling();
+    }
     if (el === onlineDialog && !game.isOnline) {
       stopLobbyRoomsSub();
     }
@@ -51,7 +63,7 @@ function initUI(game) {
     }
   }
 
-  for (const el of [settingsDialog, controlsDialog, pauseDialog, onlineDialog, profileDialog]) {
+  for (const el of [settingsDialog, controlsDialog, pauseDialog, onlineDialog, profileDialog, authDialog]) {
     el.addEventListener('click', (e) => {
       if (e.target !== el) return;
       const openedAt = openTimestamps.get(el) || 0;
@@ -154,9 +166,11 @@ function initUI(game) {
     openModal(controlsDialog);
   });
 
-  // ---- AUTH STRIP & ONLINE ROOMS CONTROLLER ----
+  // ---- AUTH STRIP, EMAIL / MAX MODAL & ONLINE ROOMS CONTROLLER ----
   let lobbyRoomsUnsub = null;
   let waitingRoom = null;
+  let authEmailMode = 'login'; // 'login' | 'register' | 'otp'
+  let activeMaxChallenge = null;
 
   function stopLobbyRoomsSub() {
     if (lobbyRoomsUnsub) {
@@ -165,19 +179,225 @@ function initUI(game) {
     }
   }
 
-  function renderAuthError(targetEl, res) {
-    if (!targetEl) return;
-    if (!res || !res.error) {
-      targetEl.hidden = true;
-      targetEl.innerHTML = '';
+  function setAuthMsg(el, text, isError = false) {
+    if (!el) return;
+    if (!text) {
+      el.hidden = true;
+      el.textContent = '';
+      el.classList.remove('error');
       return;
     }
-    targetEl.hidden = false;
-    const extLink = res.openExternalUrl
-      ? ` <a href="${esc(res.openExternalUrl)}" target="_blank" rel="noopener">Открыть в браузере для входа</a>`
-      : '';
-    targetEl.innerHTML = `${esc(res.error)}${extLink}`;
+    el.hidden = false;
+    el.textContent = text;
+    el.classList.toggle('error', isError);
   }
+
+  function switchAuthTab(tabName) {
+    document.querySelectorAll('.atab-btn').forEach((b) => {
+      const act = b.dataset.atab === tabName;
+      b.classList.toggle('active', act);
+      b.setAttribute('aria-selected', String(act));
+    });
+    document.querySelectorAll('.auth-pane').forEach((p) => {
+      p.hidden = p.dataset.apane !== tabName;
+    });
+    setAuthMsg($('auth-email-msg'), '');
+    setAuthMsg($('auth-max-msg'), '');
+    if (tabName === 'max') {
+      syncMaxTabStatus();
+    } else {
+      stopMaxPolling();
+    }
+  }
+
+  function setEmailSubMode(mode) {
+    authEmailMode = mode;
+    document.querySelectorAll('[data-email-mode]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.emailMode === mode);
+    });
+    $('auth-email-pwd-form').hidden = mode === 'otp';
+    $('auth-email-otp-form').hidden = mode !== 'otp';
+    $('auth-nick-field').hidden = mode !== 'register';
+    $('btn-auth-email-submit').textContent = mode === 'register' ? '✨ Создать аккаунт' : '🔓 Войти';
+    setAuthMsg($('auth-email-msg'), '');
+  }
+
+  function syncMaxTabStatus() {
+    const cfg = window.CloudSync?.getAuthConfig?.();
+    const maxReady = Boolean(cfg?.providers?.maxBot);
+    $('max-unconfigured-note').hidden = maxReady;
+    $('btn-max-start').hidden = !maxReady;
+    if (!maxReady) {
+      $('max-challenge-box').hidden = true;
+    }
+  }
+
+  function openAuthModal(defaultTab = 'email') {
+    stopMaxPolling();
+    activeMaxChallenge = null;
+    $('max-challenge-box').hidden = true;
+    setEmailSubMode('login');
+    switchAuthTab(defaultTab);
+    openModal(authDialog);
+    if (defaultTab === 'max') {
+      const cfg = window.CloudSync?.getAuthConfig?.();
+      if (cfg?.providers?.maxBot) {
+        triggerMaxChallengeStart();
+      }
+    }
+  }
+
+  function onSuccessfulSignIn() {
+    stopMaxPolling();
+    closeModal(authDialog);
+    const pending = window.CloudSync?.getPendingInviteCode?.();
+    if (pending) {
+      openOnlineModal();
+      tryJoinCode(pending);
+    } else if (isModalOpen(onlineDialog)) {
+      refreshOnlineModalView();
+    }
+  }
+
+  document.querySelectorAll('.atab-btn').forEach((b) => {
+    b.addEventListener('click', () => switchAuthTab(b.dataset.atab));
+  });
+  document.querySelectorAll('[data-email-mode]').forEach((b) => {
+    b.addEventListener('click', () => setEmailSubMode(b.dataset.emailMode));
+  });
+
+  $('btn-open-auth-email').addEventListener('click', (e) => {
+    e.stopPropagation();
+    openAuthModal('email');
+  });
+  $('btn-open-auth-max').addEventListener('click', (e) => {
+    e.stopPropagation();
+    openAuthModal('max');
+  });
+  $('btn-online-auth-email').addEventListener('click', (e) => {
+    e.stopPropagation();
+    openAuthModal('email');
+  });
+  $('btn-online-auth-max').addEventListener('click', (e) => {
+    e.stopPropagation();
+    openAuthModal('max');
+  });
+
+  $('auth-email-pwd-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!window.CloudSync) return;
+    const msgEl = $('auth-email-msg');
+    const submitBtn = $('btn-auth-email-submit');
+    const email = $('auth-email-input').value.trim();
+    const password = $('auth-pwd-input').value;
+    const displayName = $('auth-nick-input').value.trim();
+    setAuthMsg(msgEl, '');
+    submitBtn.disabled = true;
+    try {
+      if (authEmailMode === 'register') {
+        await window.CloudSync.registerEmail({ email, password, displayName });
+      } else {
+        await window.CloudSync.loginEmail({ email, password });
+      }
+      $('auth-pwd-input').value = '';
+      onSuccessfulSignIn();
+    } catch (err) {
+      setAuthMsg(msgEl, err.message || 'Не удалось выполнить вход.', true);
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+
+  $('btn-send-otp').addEventListener('click', async () => {
+    if (!window.CloudSync) return;
+    const msgEl = $('auth-email-msg');
+    const email = $('auth-otp-email').value.trim();
+    const btn = $('btn-send-otp');
+    setAuthMsg(msgEl, '');
+    btn.disabled = true;
+    try {
+      await window.CloudSync.sendEmailCode(email);
+      $('auth-otp-verify-block').hidden = false;
+      setAuthMsg(msgEl, 'Код отправлен на почту! Проверьте «Входящие» и «Спам» (действует 10 мин).', false);
+    } catch (err) {
+      setAuthMsg(msgEl, err.message || 'Не удалось отправить код.', true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('auth-email-otp-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!window.CloudSync) return;
+    const msgEl = $('auth-email-msg');
+    const btn = $('btn-verify-otp');
+    const email = $('auth-otp-email').value.trim();
+    const code = $('auth-otp-code').value.trim();
+    const displayName = $('auth-otp-nick').value.trim();
+    setAuthMsg(msgEl, '');
+    btn.disabled = true;
+    try {
+      await window.CloudSync.verifyEmailCode({ email, code, displayName });
+      $('auth-otp-code').value = '';
+      onSuccessfulSignIn();
+    } catch (err) {
+      setAuthMsg(msgEl, err.message || 'Неверный код.', true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  async function triggerMaxChallengeStart() {
+    if (!window.CloudSync) return;
+    const msgEl = $('auth-max-msg');
+    const btn = $('btn-max-start');
+    setAuthMsg(msgEl, '');
+    stopMaxPolling();
+    btn.disabled = true;
+    try {
+      const ch = await window.CloudSync.startMaxLogin();
+      activeMaxChallenge = ch;
+      $('btn-max-deeplink').href = ch.deeplink;
+      $('max-short-code').textContent = ch.shortCode;
+      $('max-wait-status').textContent = '⏳ Ожидаем подтверждения в мессенджере MAX...';
+      $('max-challenge-box').hidden = false;
+      btn.textContent = '🔄 Обновить ссылку MAX';
+
+      maxPollTimer = setInterval(async () => {
+        if (!activeMaxChallenge || !isModalOpen(authDialog)) {
+          stopMaxPolling();
+          return;
+        }
+        try {
+          const st = await window.CloudSync.pollMaxStatus(activeMaxChallenge.challengeId);
+          if (st.status === 'authenticated') {
+            $('max-wait-status').textContent = '✅ Вход через MAX подтверждён!';
+            onSuccessfulSignIn();
+          } else if (st.status === 'expired' || st.status === 'not_found') {
+            stopMaxPolling();
+            $('max-wait-status').textContent = '⌛ Ссылка устарела — нажмите «Обновить ссылку MAX».';
+          }
+        } catch {}
+      }, 2000);
+    } catch (err) {
+      setAuthMsg(msgEl, err.message || 'MAX вход пока недоступен.', true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  $('btn-max-start').addEventListener('click', () => triggerMaxChallengeStart());
+  $('btn-copy-max-code').addEventListener('click', async () => {
+    const code = $('max-short-code').textContent;
+    if (!code || code === '------') return;
+    try {
+      await navigator.clipboard.writeText(`/login ${code}`);
+      $('btn-copy-max-code').textContent = '✓ Скопировано';
+      setTimeout(() => {
+        $('btn-copy-max-code').textContent = '📋 Код';
+      }, 1800);
+    } catch {}
+  });
 
   function updateAccountStrip(state) {
     const { user, profile, serverAvailable } = state || {};
@@ -197,7 +417,13 @@ function initUI(game) {
       const name = profile?.displayName || user.displayName || 'Игрок';
       const lvl = profile?.level || 1;
       const xp = profile?.xp || 0;
-      $('acct-name').textContent = name;
+      const viaMax = Array.isArray(user.authProviders) && user.authProviders.includes('max');
+      const badgeHtml = viaMax
+        ? '<span class="provider-badge">MAX</span>'
+        : user.email
+          ? '<span class="provider-badge">✉️</span>'
+          : '';
+      $('acct-name').innerHTML = `${esc(name)}${badgeHtml}`;
       $('acct-lvl').textContent = `Уровень ${lvl} · ${xp} XP`;
       const avatar = $('acct-avatar');
       const photo = profile?.photoURL || user.photoURL || '';
@@ -219,24 +445,6 @@ function initUI(game) {
     }
   }
 
-  async function handleSignInClick(errEl) {
-    if (!window.CloudSync) return;
-    errEl.hidden = true;
-    const res = await window.CloudSync.signIn();
-    if (!res.ok) {
-      renderAuthError(errEl, res);
-    } else {
-      renderAuthError(errEl, null);
-      const pending = window.CloudSync.getPendingInviteCode();
-      if (pending) {
-        openOnlineModal();
-        tryJoinCode(pending);
-      }
-    }
-  }
-
-  $('btn-google-signin').addEventListener('click', () => handleSignInClick($('acct-auth-error')));
-  $('btn-online-signin').addEventListener('click', () => handleSignInClick($('online-auth-err')));
   $('btn-signout').addEventListener('click', async () => {
     waitingRoom = null;
     stopLobbyRoomsSub();
@@ -1151,7 +1359,7 @@ function initUI(game) {
     },
     togglePause,
     closeTopModal() {
-      for (const m of [controlsDialog, settingsDialog, pauseDialog, onlineDialog, profileDialog]) {
+      for (const m of [authDialog, controlsDialog, settingsDialog, pauseDialog, onlineDialog, profileDialog]) {
         if (isModalOpen(m)) {
           closeModal(m);
           return;

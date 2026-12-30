@@ -1,5 +1,12 @@
 node_modules/
-.env*
+.env
+.env.local
+.env.production
+.env.*.local
 *.log
 bun.lock
 public/
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

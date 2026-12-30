@@ -1,5 +1,5 @@
 // ============================================================================
-// NEUROMORPHIA: SYNAPSE WARS — Config, Seeded PRNG, Themes, 17 Weapons & Roles
+// NEUROMORPHIA: NEURONS (Нейронс) — Config, Seeded PRNG, Themes, 21 Weapons & Roles
 // ============================================================================
 
 const WORLD_WIDTH = 2000;
@@ -485,7 +485,7 @@ const WEAPONS = [
     knockback: 580,
     retreatSec: 2.0,
     color: '#f0abfc',
-    desc: 'Знаменитая Овца из Worms! Бежит по кочкам, отскакивает от стен; нажмите Пробел/Огонь ещё раз для подрыва (или 6 сек).',
+    desc: 'Легендарный Бегущий Импульс! Мчится по кочкам, отскакивает от стен; нажмите Пробел/Огонь ещё раз для подрыва (или 6 сек).',
   },
   {
     id: 'airstrike',
@@ -667,7 +667,7 @@ const WEAPONS = [
     ammo: Infinity,
     retreatSec: 0,
     color: '#94a3b8',
-    desc: 'Завершить ход без выстрела (как Skip Go в Worms), сохранив позицию и боезапас.',
+    desc: 'Завершить ход без выстрела (пропуск хода), сохранив позицию и боезапас.',
   },
 ];
 
@@ -751,7 +751,9 @@ const DEFAULT_SETTINGS = {
 
 function loadSettings() {
   try {
-    const raw = localStorage.getItem('neuromorphia_sw_settings_v3');
+    const raw =
+      localStorage.getItem('neuromorphia_neurons_settings_v1') ||
+      localStorage.getItem('neuromorphia_sw_settings_v3');
     if (!raw) return { ...DEFAULT_SETTINGS };
     const parsed = JSON.parse(raw);
     return { ...DEFAULT_SETTINGS, ...parsed };
@@ -762,7 +764,7 @@ function loadSettings() {
 
 function saveSettings(settings) {
   try {
-    localStorage.setItem('neuromorphia_sw_settings_v3', JSON.stringify(settings));
+    localStorage.setItem('neuromorphia_neurons_settings_v1', JSON.stringify(settings));
   } catch {}
 }
 
